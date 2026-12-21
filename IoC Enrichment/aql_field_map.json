@@ -1,0 +1,248 @@
+{
+  "_readme": "Sigma field -> QRadar event property. Lower-case names are native Ariel columns; anything else is a custom event property (quoted). Rename values to match the custom properties in YOUR QRadar (Admin > Custom Event Properties). Unmapped Sigma fields are used as-is and listed as warnings.",
+  "defaults": {
+    "time_window": "LAST 24 HOURS",
+    "add_eventid_hints": true,
+    "max_extra_columns": 8,
+    "_like_escape_note": "QRadar treats backslash as the LIKE escape character: literal \\ % _ in values are written as \\\\ \\% \\_ . Set like_escape to false if your QRadar version matches backslashes literally.",
+    "like_escape": true
+  },
+  "fields": {
+    "CommandLine": "Process CommandLine",
+    "Image": "Process Path",
+    "OriginalFileName": "Original File Name",
+    "ParentImage": "Parent Process Path",
+    "ParentCommandLine": "Parent Process CommandLine",
+    "CurrentDirectory": "Current Directory",
+    "IntegrityLevel": "Integrity Level",
+    "Product": "Product",
+    "Company": "Company",
+    "Description": "File Description",
+    "Hashes": "File Hash",
+    "Imphash": "IMP Hash",
+    "md5": "MD5 Hash",
+    "sha1": "SHA1 Hash",
+    "sha256": "SHA256 Hash",
+    "ProcessId": "Process ID",
+    "ParentProcessId": "Parent Process ID",
+    "ParentUser": "Parent User",
+    "User": "username",
+    "SubjectUserName": "username",
+    "TargetUserName": "username",
+    "AccountName": "username",
+    "LogonId": "Logon ID",
+    "LogonType": "Logon Type",
+    "IpAddress": "sourceip",
+    "WorkstationName": "Workstation Name",
+    "Computer": "Machine Identifier",
+    "ComputerName": "Machine Identifier",
+    "Hostname": "Machine Identifier",
+    "EventID": "EventID",
+    "Provider_Name": "Provider Name",
+    "Channel": "Channel",
+    "TargetFilename": "Filename",
+    "SourceFilename": "Source Filename",
+    "ImageLoaded": "Loaded Image",
+    "Signed": "Signed",
+    "Signature": "Signature",
+    "SignatureStatus": "Signature Status",
+    "TargetObject": "Registry Key",
+    "Details": "Registry Value Data",
+    "NewName": "Registry New Name",
+    "EventType": "Registry Event Type",
+    "PipeName": "Pipe Name",
+    "ServiceName": "Service Name",
+    "ServiceFileName": "Service File Name",
+    "ImagePath": "Service File Name",
+    "StartType": "Start Type",
+    "TaskName": "Task Name",
+    "ScriptBlockText": "Script Block Text",
+    "Payload": "Payload Data",
+    "ContextInfo": "Context Info",
+    "HostApplication": "Host Application",
+    "SourceImage": "Source Process Path",
+    "TargetImage": "Target Process Path",
+    "GrantedAccess": "Granted Access",
+    "CallTrace": "Call Trace",
+    "StartAddress": "Start Address",
+    "StartModule": "Start Module",
+    "Destination": "WMI Destination",
+    "Query": "WMI Query",
+    "ShareName": "Share Name",
+    "RelativeTargetName": "Relative Target Name",
+    "ObjectName": "Object Name",
+    "ObjectType": "Object Type",
+    "AccessMask": "Access Mask",
+    "PrivilegeList": "Privilege List",
+    "Status": "Status",
+    "FailureCode": "Failure Code",
+    "TicketEncryptionType": "Ticket Encryption Type",
+    "ServiceSid": "Service SID",
+    "DestinationIp": "destinationip",
+    "dst_ip": "destinationip",
+    "DestinationIP": "destinationip",
+    "SourceIp": "sourceip",
+    "src_ip": "sourceip",
+    "SourceIP": "sourceip",
+    "c-ip": "sourceip",
+    "DestinationPort": "destinationport",
+    "dst_port": "destinationport",
+    "SourcePort": "sourceport",
+    "src_port": "sourceport",
+    "Protocol": "Protocol",
+    "Initiated": "Initiated",
+    "DestinationHostname": "Destination Host Name",
+    "SourceHostname": "Source Host Name",
+    "QueryName": "DNS Query",
+    "query": "DNS Query",
+    "QueryResults": "DNS Response",
+    "answer": "DNS Response",
+    "record_type": "DNS Record Type",
+    "c-uri": "URL",
+    "cs-uri": "URL",
+    "c-uri-query": "URL Query",
+    "c-uri-extension": "URL Extension",
+    "cs-host": "URL Host",
+    "r-dns": "URL Host",
+    "c-useragent": "User Agent",
+    "cs-method": "HTTP Method",
+    "sc-status": "HTTP Response Code",
+    "cs-referrer": "HTTP Referrer",
+    "cs-cookie": "HTTP Cookie",
+    "url": "URL",
+    "uri": "URL",
+    "exe": "Process Path",
+    "comm": "Process Name",
+    "a0": "Argument 0",
+    "a1": "Argument 1",
+    "a2": "Argument 2",
+    "a3": "Argument 3",
+    "type": "Audit Type",
+    "key": "Audit Key",
+    "name": "Filename",
+    "pam_user": "username",
+    "eventName": "Event Name",
+    "eventSource": "Event Source",
+    "userIdentity.arn": "User ARN",
+    "Operation": "Operation",
+    "Workload": "Workload",
+    "ResultStatus": "Result Status",
+    "OperationName": "Operation Name",
+    "CategoryValue": "Category",
+    "ActivityDisplayName": "Activity Name",
+    "eventType": "Event Type",
+    "displayMessage": "Display Message"
+  },
+  "logsources": {
+    "product:windows": "LOGSOURCETYPENAME(devicetype) ILIKE '%Windows%'",
+    "product:linux": "LOGSOURCETYPENAME(devicetype) ILIKE '%Linux%'",
+    "product:macos": "LOGSOURCETYPENAME(devicetype) ILIKE '%Mac OS%'",
+    "product:azure": "LOGSOURCETYPENAME(devicetype) ILIKE '%Azure%'",
+    "product:aws": "LOGSOURCETYPENAME(devicetype) ILIKE '%Amazon AWS%'",
+    "product:gcp": "LOGSOURCETYPENAME(devicetype) ILIKE '%Google%'",
+    "product:m365": "LOGSOURCETYPENAME(devicetype) ILIKE '%Office 365%'",
+    "product:okta": "LOGSOURCETYPENAME(devicetype) ILIKE '%Okta%'",
+    "product:zeek": "LOGSOURCETYPENAME(devicetype) ILIKE '%Zeek%'",
+    "service:sysmon": "",
+    "service:security": "",
+    "service:system": "",
+    "service:powershell": "",
+    "category:proxy": "",
+    "category:firewall": "",
+    "category:webserver": "",
+    "category:dns": "",
+    "category:process_creation": "",
+    "category:network_connection": "",
+    "category:file_event": "",
+    "category:registry_event": "",
+    "category:registry_set": "",
+    "category:registry_add": "",
+    "category:registry_delete": "",
+    "category:image_load": "",
+    "category:driver_load": "",
+    "category:dns_query": "",
+    "category:pipe_created": "",
+    "category:process_access": "",
+    "category:create_remote_thread": "",
+    "category:wmi_event": "",
+    "category:ps_script": "",
+    "category:ps_module": "",
+    "category:file_delete": "",
+    "category:antivirus": ""
+  },
+  "eventid_hints": {
+    "process_creation": [
+      1,
+      4688
+    ],
+    "network_connection": [
+      3
+    ],
+    "driver_load": [
+      6
+    ],
+    "image_load": [
+      7
+    ],
+    "create_remote_thread": [
+      8
+    ],
+    "raw_access_thread": [
+      9
+    ],
+    "process_access": [
+      10
+    ],
+    "file_event": [
+      11
+    ],
+    "registry_add": [
+      12
+    ],
+    "registry_delete": [
+      12
+    ],
+    "registry_set": [
+      13
+    ],
+    "registry_rename": [
+      14
+    ],
+    "registry_event": [
+      12,
+      13,
+      14
+    ],
+    "create_stream_hash": [
+      15
+    ],
+    "pipe_created": [
+      17,
+      18
+    ],
+    "wmi_event": [
+      19,
+      20,
+      21
+    ],
+    "dns_query": [
+      22
+    ],
+    "file_delete": [
+      23,
+      26
+    ],
+    "process_tampering": [
+      25
+    ],
+    "ps_script": [
+      4104
+    ],
+    "ps_module": [
+      4103
+    ],
+    "ps_classic_start": [
+      400
+    ]
+  }
+}
