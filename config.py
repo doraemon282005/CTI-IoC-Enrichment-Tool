@@ -1,4 +1,5 @@
 """Runtime configuration and API-key management (env / .env / web UI)."""
+import contextvars
 import os
 import threading
 
@@ -95,14 +96,27 @@ KEY_NAMES = {
 
 _lock = threading.Lock()
 _keys = {k: os.getenv(k, "").strip() for k in KEY_NAMES}
+_rf_req_key = contextvars.ContextVar("_rf_req_key", default="")
+
+
+def set_request_rf_key(val):
+    return _rf_req_key.set((val or "").strip())
+
+
+def reset_request_rf_key(token):
+    _rf_req_key.reset(token)
 
 
 def get_key(name):
+    if name == "RF_API_KEY":
+        req_k = _rf_req_key.get("")
+        if req_k:
+            return req_k
     return _keys.get(name, "") or os.getenv(name, "").strip()
 
 
 def set_keys(updates, persist=False, clear=()):
-    """Update keys in memory; optionally persist to .env. Blank values are ignored."""
+    """Update keys in memory; optionally persist to .env. RF_API_KEY is never persisted."""
     with _lock:
         changes = {k: (v or "").strip() for k, v in (updates or {}).items()
                    if k in KEY_NAMES and (v or "").strip()}
@@ -110,6 +124,8 @@ def set_keys(updates, persist=False, clear=()):
             if k in KEY_NAMES:
                 changes[k] = ""
         for k, v in changes.items():
+            if k == "RF_API_KEY":
+                continue   # RF_API_KEY is session-only and never stored on the server or .env
             _keys[k] = v
             if persist and not IS_VERCEL:
                 try:
@@ -118,7 +134,7 @@ def set_keys(updates, persist=False, clear=()):
                     set_key(ENV_PATH, k, v, quote_mode="never")
                 except OSError:
                     pass
-        return list(changes)
+        return [k for k in changes if k != "RF_API_KEY"]
 
 
 def _mask(v):

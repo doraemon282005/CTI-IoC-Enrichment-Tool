@@ -178,7 +178,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:12px}
     <a data-page="Keys" title="API Keys &amp; Sources"><span class="ic">&#128273;</span><span class="lbl">API Keys &amp; Sources</span></a>
   </nav>
   <div class="foot">
-    <div class="r" title="Recorded Future API key"><span id="sideRf" style="width:8px;height:8px;border-radius:50%;background:#64748b;flex:0 0 8px"></span><span class="t">Recorded Future key</span></div>
+    <div class="r" id="sideRfRow" title="Recorded Future API key (session only) - click to set" style="cursor:pointer"><span id="sideRf" style="width:8px;height:8px;border-radius:50%;background:#64748b;flex:0 0 8px"></span><span class="t">Recorded Future key</span></div>
     <div class="r" title="Master database"><span>&#128190;</span><span class="t" id="sideDb">Master DB</span></div>
     <button class="collapse" id="collapseBtn" title="Collapse / expand sidebar">&#171; <span class="lbl">Collapse</span></button>
   </div>
@@ -457,6 +457,22 @@ detection:
 </main>
 </div></div>
 
+<div class="modal" id="rfModal" role="dialog" aria-modal="true" aria-labelledby="rfModalTitle">
+  <div class="box" style="max-width:520px">
+    <h3 id="rfModalTitle" style="margin:0 0 6px">Recorded Future API Key (Session Only)</h3>
+    <p class="mut" style="font-size:13px;margin:0 0 12px;line-height:1.5">
+      Enter your <b>Recorded Future Connect API</b> key for this browser tab only.
+      It is <b>never saved</b> to the server, database, environment, or browser storage, and clears automatically when you refresh or close this tab.
+      If you skip, <b>Open Source</b> enrichment and all other tools still work normally.
+    </p>
+    <input type="password" id="rfModalInput" placeholder="Paste RF API key (optional)" autocomplete="off" style="width:100%;font-family:Consolas,monospace">
+    <div class="row" style="margin-top:14px;justify-content:flex-end">
+      <button class="btn" id="rfModalSkip">Skip (Continue without RF)</button>
+      <button class="btn pri" id="rfModalSave">Use for This Session</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -472,11 +488,18 @@ const scheduleRender=()=>{if(!RAF)RAF=requestAnimationFrame(()=>{RAF=0;render()}
 const MODE_LABEL={osint:'Open Source',rf:'Recorded Future'};
 const MODE_INFO={osint:'Open Source mode: VirusTotal, AbuseIPDB, OTX, GreyNoise, Shodan, URLScan, abuse.ch (URLhaus / ThreatFox / MalwareBazaar), CIRCL, RDAP/WHOIS, DNS, crt.sh, IP Geo. Recorded Future is NOT queried.',
   rf:'Recorded Future mode: RF risk score, criticality, triggered risk rules & evidence, related malware / threat actors / MITRE, location / ASN, first & last seen, plus Insikt YARA / Sigma detection rules. Open-source platforms are NOT queried.'};
-let MODE='osint', VIEWMODE='osint', RF_READY=false, PAGE='Enrich', HMODE='osint', SERVERLESS=false, DB_INFO=null;
+let MODE='osint', VIEWMODE='osint', RF_READY=false, SERVER_RF_READY=false, RF_KEY='', PAGE='Enrich', HMODE='osint', SERVERLESS=false, DB_INFO=null;
 try{const m=localStorage.getItem('ioc_mode');if(MODE_LABEL[m])MODE=m}catch(e){}
 
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
-async function api(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+async function api(url,opt={}){
+  const hdrs=new Headers(opt.headers||{});
+  if(RF_KEY)hdrs.set('X-RF-Key',RF_KEY);
+  const r=await fetch(url,{...opt,headers:hdrs});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
 const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 
 function setMode(m){
@@ -484,15 +507,37 @@ function setMode(m){
   $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
   $('#scanBtn').textContent=`Enrich via ${MODE_LABEL[m]}`;
   if(PAGE==='Enrich')$('#hdrSub').innerHTML=`IP (v4/v6) &middot; Domain &middot; URL &middot; File-hash enrichment &middot; <b>${MODE_LABEL[m]}</b>`;
-  $('#modeInfo').textContent=MODE_INFO[m]+(m==='rf'&&!RF_READY?'  ⚠ RF API key not configured - add it under "API Keys & Sources".':'');
+  $('#modeInfo').textContent=MODE_INFO[m]+(m==='rf'&&!RF_READY?'  ⚠ RF API key not set for this session - click "Recorded Future key" or Enrich to enter it.':'');
 }
-function setRf(ready){RF_READY=!!ready;$('#rfDot').className='dot '+(RF_READY?'ok':'no');$('#sideRf').style.background=RF_READY?'#4ade80':'#f87171';
-  $('#rfDot').parentElement.title=RF_READY?'RF API key configured':'RF API key not configured';if(PAGE==='Enrich')setMode(MODE);if($('#haInfo'))setHMode(HMODE)}
+function setRf(ready){RF_READY=!!ready||!!RF_KEY;$('#rfDot').className='dot '+(RF_READY?'ok':'no');$('#sideRf').style.background=RF_READY?'#4ade80':'#f87171';
+  $('#rfDot').parentElement.title=RF_READY?(RF_KEY?'RF API key active (this tab only)':'RF API key configured'):'RF API key not configured - click Recorded Future key in sidebar';
+  if(PAGE==='Enrich')setMode(MODE);if($('#haInfo'))setHMode(HMODE)}
+function openRfModal(){
+  $('#rfModalInput').value=RF_KEY||'';
+  $('#rfModal').classList.add('on');
+  setTimeout(()=>$('#rfModalInput').focus(),50);
+}
+function closeRfModal(){$('#rfModal').classList.remove('on')}
+$('#rfModalSave').onclick=()=>{
+  const v=$('#rfModalInput').value.trim();
+  if(!v)return toast('Paste your Recorded Future API key or click Skip');
+  RF_KEY=v; $('#rfModalInput').value='';
+  setRf(true); closeRfModal();
+  toast('Recorded Future API key active for this tab session only');
+  if(PAGE==='Keys')loadKeys().catch(()=>{});
+};
+$('#rfModalSkip').onclick=()=>{
+  $('#rfModalInput').value='';
+  closeRfModal();
+  if(!RF_READY&&MODE==='rf')setMode('osint');
+};
+$('#rfModalInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#rfModalSave').click();else if(e.key==='Escape')$('#rfModalSkip').click()});
+$('#sideRfRow').onclick=openRfModal;
 function applyRuntime(j){
-  SERVERLESS=!!j.serverless; DB_INFO=j.db||null;
+  SERVERLESS=!!j.serverless; DB_INFO=j.db||null; SERVER_RF_READY=!!j.rf_ready;
   if(SERVERLESS){
     $('#persist').checked=false; $('#persistWrap').style.display='none';
-    $('#keysHelp').textContent='Zero-key sources run out of the box. On Vercel, configure API keys permanently in Project Settings → Environment Variables (changes saved here apply only to the current warm serverless instance).';
+    $('#keysHelp').textContent='Zero-key sources run out of the box. On Vercel, configure OSINT API keys in Project Settings → Environment Variables. Recorded Future (RF_API_KEY) is session-only and never saved.';
     if(DB_INFO&&!DB_INFO.persistent){
       $('#vercelKeyNote').style.display='block';
       $('#vercelKeyNote').innerHTML='<b>Vercel storage notice:</b> No <code>DATABASE_URL</code> is set, so scans &amp; blocklist use ephemeral <code>/tmp</code> SQLite. Add a PostgreSQL <code>DATABASE_URL</code> (e.g. Neon / Supabase) in Vercel Environment Variables for persistent history &amp; block register.';
@@ -529,7 +574,7 @@ $('#clearBtn').onclick=()=>{$('#input').value='';showCounts({ip:0,domain:0,url:0
 $('#scanBtn').onclick=async()=>{
   const text=$('#input').value.trim(); if(!text) return toast('Paste IOCs or upload a list first');
   try{
-    if(MODE==='rf'&&!RF_READY){toast('Add your Recorded Future API key first (API Keys & Sources)');go('Keys');return}
+    if(MODE==='rf'&&!RF_READY){toast('Enter your Recorded Future API key for this session');openRfModal();return}
     const label=$('#label').value, fresh=$('#fresh').checked;
     const j=await post('/api/scan',{text,label,fresh,mode:MODE,defer:SERVERLESS});
     clearTimeout(TIMER);
@@ -727,10 +772,19 @@ $$('.dl').forEach(b=>b.onclick=()=>{window.location=`/api/report/${JOB}/${b.data
 async function loadKeys(){
   const j=await api('/api/keys');
   applyRuntime(j);
-  $('#krows').innerHTML=j.keys.map(k=>`<div class="krow"><div>${esc(k.label)}<small>${esc(k.name)}</small></div>
-    <input type="password" data-k="${esc(k.name)}" placeholder="${k.configured?'Configured ('+esc(k.masked)+') - enter to replace':'Paste API key'}" autocomplete="off">
-    <div>${k.configured?`<span class="ok">&#10003; set</span> <button class="btn" data-clr="${esc(k.name)}" style="padding:3px 8px;font-size:12px">Remove</button>`:`<a href="${esc(k.url)}" target="_blank" rel="noopener" style="color:var(--acc);font-size:12px">Get key &#8599;</a>`}</div></div>`).join('');
-  const conf=Object.fromEntries(j.keys.map(k=>[k.name,k.configured]));
+  $('#krows').innerHTML=j.keys.map(k=>{
+    if(k.name==='RF_API_KEY'){
+      return `<div class="krow"><div>${esc(k.label)}<small>${esc(k.name)} (session-only, never saved)</small></div>
+        <div class="mut" style="font-size:12.5px">${RF_KEY?'Active in this browser tab only (cleared on reload/close)':(k.configured?'Configured via environment':'Not set for this session')}</div>
+        <div><button class="btn" id="rfKeyPopBtn" style="padding:4px 10px;font-size:12px">${RF_KEY?'Change':'Set'} RF key</button>${RF_KEY?' <button class="btn" id="rfKeyClrBtn" style="padding:4px 10px;font-size:12px">Clear</button>':''}</div></div>`;
+    }
+    return `<div class="krow"><div>${esc(k.label)}<small>${esc(k.name)}</small></div>
+      <input type="password" data-k="${esc(k.name)}" placeholder="${k.configured?'Configured ('+esc(k.masked)+') - enter to replace':'Paste API key'}" autocomplete="off">
+      <div>${k.configured?`<span class="ok">&#10003; set</span> <button class="btn" data-clr="${esc(k.name)}" style="padding:3px 8px;font-size:12px">Remove</button>`:`<a href="${esc(k.url)}" target="_blank" rel="noopener" style="color:var(--acc);font-size:12px">Get key &#8599;</a>`}</div></div>`;
+  }).join('');
+  if($('#rfKeyPopBtn'))$('#rfKeyPopBtn').onclick=openRfModal;
+  if($('#rfKeyClrBtn'))$('#rfKeyClrBtn').onclick=()=>{RF_KEY='';setRf(SERVER_RF_READY);toast('Session RF key cleared');loadKeys()};
+  const conf=Object.fromEntries(j.keys.map(k=>[k.name,k.name==='RF_API_KEY'?RF_READY:k.configured]));
   setRf(j.rf_ready);
   j.sources.sort((a,b)=>(a.mode===b.mode?0:a.mode==='rf'?1:-1));
   $('#srcTbl').innerHTML='<tr><th>Mode</th><th>Platform</th><th>IOC types</th><th>Key</th><th>Status</th></tr>'+j.sources.map(s=>{
@@ -885,7 +939,7 @@ $$('#hMode button').forEach(b=>b.onclick=()=>setHMode(b.dataset.m));
 $('#haActor').addEventListener('keydown',e=>{if(e.key==='Enter')$('#haGo').click()});
 $('#haGo').onclick=async()=>{
   const actor=$('#haActor').value.trim();if(!actor)return toast('Enter a threat actor name (aliases comma-separated)');
-  if(HMODE==='rf'&&!RF_READY){toast('Add your Recorded Future API key first');go('Keys');return}
+  if(HMODE==='rf'&&!RF_READY){toast('Enter your Recorded Future API key for this session');openRfModal();return}
   try{const j=await post('/api/hunt',{actor,mode:HMODE,max_per:$('#haMax').value,timeframe:$('#haTf').value,rf_id:$('#haRfId').value});
     HUNT=j.hunt_id;HITEMS=[];$('#haOut').style.display='none';
     if(j.status==='complete'&&j.meta){
@@ -1008,7 +1062,7 @@ $('#sgIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.meta
 
 // ---------- init
 $$('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-setMode(MODE);setViewMode(MODE);setHMode('osint');refreshRf();
+setMode(MODE);setViewMode(MODE);setHMode('osint');refreshRf();openRfModal();
 try{const pg=localStorage.getItem('ioc_page');if(pg&&pg!=='Enrich')go(pg)}catch(e){}
 api('/api/history?limit=1').then(j=>{$('#sideDb').textContent=`Master DB · ${j.stats.scans} scans`;$('#navBlk').textContent=j.stats.blocked||''}).catch(()=>{});
 renderStats();

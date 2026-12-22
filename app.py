@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, jsonify, render_template, request, send_file
+from flask import Flask, Response, abort, g, jsonify, render_template, request, send_file
 
 import aql
 import config
@@ -33,7 +33,8 @@ MAX_JOBS = 20  # in-memory jobs; everything is also persisted in the master DB
 # --------------------------------------------------------------------------- middleware
 @app.before_request
 def _same_origin_only():
-    """Block cross-site POSTs (e.g. a malicious page trying to overwrite your API keys)."""
+    """Block cross-site POSTs and bind per-request session RF API key (never stored)."""
+    g._rf_tok = config.set_request_rf_key(request.headers.get("X-RF-Key", ""))
     if request.method == "POST":
         origin = request.headers.get("Origin")
         if origin:
@@ -43,6 +44,14 @@ def _same_origin_only():
                 allowed.add(xfh.split(",")[0].strip())
             if urlparse(origin).netloc not in allowed:
                 abort(403)
+
+
+@app.teardown_request
+def _clear_rf_ctx(_exc=None):
+    tok = getattr(g, "_rf_tok", None)
+    if tok is not None:
+        config.reset_request_rf_key(tok)
+        g._rf_tok = None
 
 
 @app.after_request

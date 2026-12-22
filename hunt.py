@@ -14,6 +14,7 @@ sources / references concatenated, earliest first-seen and latest last-seen kept
 
 All source calls run in parallel (aliases x sources, OTX pulse indicator pages, RF entity matches).
 """
+import contextvars
 import ipaddress
 import threading
 import time
@@ -66,6 +67,7 @@ class Hunt:
         self.status = "running"
         self.tasks_total = self.tasks_done = 0
         self.lock = threading.Lock()
+        self.ctx = contextvars.copy_context()
 
     # ------------------------------------------------------------------ result set
     def add(self, ioc, typ, verdict, score, family="", first="", last="", platform="", ref="", ctx="", hash_type=None):
@@ -284,11 +286,11 @@ class Hunt:
                     self.note(f"Using RF entity ID {self.rf_id}")
                 else:
                     self.tasks_total = len(self.names)
-                    futs = [HUNT_POOL.submit(self._wrap, f"RF match '{n}'", self.rf_match, n) for n in self.names]
+                    futs = [HUNT_POOL.submit(self.ctx.run, self._wrap, f"RF match '{n}'", self.rf_match, n) for n in self.names]
                     ids = [f.result() for f in futs]
                     ids = list(dict.fromkeys(i for i in ids if i))
                 self.tasks_total += len(ids)
-                jobs = [HUNT_POOL.submit(self._wrap, "Recorded Future", self.rf_links, rid, nm) for rid, nm in ids]
+                jobs = [HUNT_POOL.submit(self.ctx.run, self._wrap, "Recorded Future", self.rf_links, rid, nm) for rid, nm in ids]
             else:
                 abuse = bool(config.get_key("ABUSECH_AUTH_KEY"))
                 if not abuse:
@@ -345,7 +347,7 @@ def start(actor, mode, max_per, timeframe, rf_id, sync=False):
     if sync:
         h.run()
     else:
-        threading.Thread(target=h.run, daemon=True, name=f"hunt-{h.id}").start()
+        threading.Thread(target=h.ctx.run, args=(h.run,), daemon=True, name=f"hunt-{h.id}").start()
     return h
 
 

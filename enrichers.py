@@ -20,6 +20,7 @@ Performance design
     skipped quickly instead of burning a timeout per IOC.
 """
 import base64
+import contextvars
 import ipaddress
 import json
 import re
@@ -1004,10 +1005,11 @@ def _after_rf(rf_res, item):
 # --------------------------------------------------------------------------- pipeline
 class _IOCRun:
     """Event-driven enrichment of one IOC on the shared pool (no thread ever blocks waiting on siblings)."""
-    __slots__ = ("item", "out", "pending", "lock", "on_done", "fresh", "t0", "_fired", "mode")
+    __slots__ = ("item", "out", "pending", "lock", "on_done", "fresh", "t0", "_fired", "mode", "ctx")
 
     def __init__(self, item, on_done, fresh, mode="osint"):
         self.item, self.on_done, self.fresh, self.mode = item, on_done, fresh, mode
+        self.ctx = contextvars.copy_context()
         self.out = {"ioc": item["ioc"], "type": item["type"], "platforms": [], "resolved_ips": [], "host": None}
         if item.get("hash_type"):
             self.out["hash_type"] = item["hash_type"]
@@ -1025,7 +1027,7 @@ class _IOCRun:
             tasks = []
             self.out["platforms"].append(_info("classification", "Planner", f"Could not plan lookups: {e}"))
         if not tasks:
-            POOL.submit(self._finish)          # async -> no recursion through the dispatcher
+            POOL.submit(self.ctx.run, self._finish)   # async -> no recursion through the dispatcher
             return
         self._submit(tasks)
 
@@ -1036,8 +1038,8 @@ class _IOCRun:
         with self.lock:
             self.pending += len(tasks)
         for fn, key, name, args in tasks:
-            fut = POOL.submit(_run, fn, key, name, args, self.fresh)
-            fut.add_done_callback(lambda f, key=key, name=name: self._done(f, key, name))
+            fut = POOL.submit(self.ctx.run, _run, fn, key, name, args, self.fresh)
+            fut.add_done_callback(lambda f, key=key, name=name: self.ctx.run(self._done, f, key, name))
 
     def _done(self, fut, key, name):
         try:
