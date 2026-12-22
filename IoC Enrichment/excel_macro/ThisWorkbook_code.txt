@@ -1,4 +1,0 @@
-' Paste into the ThisWorkbook module (only needed if you rebuild the workbook by hand)
-Private Sub Workbook_Open()
-    IOCEnrichment.InitWorkbook
-End Sub
