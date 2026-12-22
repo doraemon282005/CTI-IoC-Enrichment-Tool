@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOC CTI IOC Hub</title>
+<style>
+:root{--bg:#0d1320;--panel:#151d2e;--panel2:#1b2539;--line:#2a3550;--txt:#e4e9f2;--mut:#8f9bb3;--acc:#3d8bfd;
+--mal:#e5484d;--sus:#f08c2e;--cln:#30a46c;--nh:#6b7280;--nr:#475569;--err:#a855f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+/* ---------- layout: sidebar + content */
+.app{display:flex;min-height:100vh}
+.side{width:240px;flex:0 0 240px;background:#0f1728;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:16px 10px;transition:width .15s,flex-basis .15s;overflow:hidden;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.brand .logo{width:34px;height:34px;flex:0 0 34px;border-radius:9px;background:linear-gradient(135deg,#3d8bfd,#7c3aed);display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+.brand b{display:block;font-size:14px;line-height:1.2;white-space:nowrap}.brand small{color:var(--mut);font-size:11px;white-space:nowrap}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav .grp{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#5d6a85;padding:12px 12px 4px;white-space:nowrap}
+.nav a{display:flex;gap:11px;align-items:center;padding:9px 12px;border-radius:8px;color:var(--mut);cursor:pointer;text-decoration:none;font-weight:500;white-space:nowrap;user-select:none}
+.nav a:hover{background:#162036;color:var(--txt)}
+.nav a.on{background:var(--panel2);color:var(--txt);box-shadow:inset 3px 0 0 var(--acc)}
+.nav .ic{width:20px;flex:0 0 20px;text-align:center;font-size:16px}
+.nav .cnt{margin-left:auto;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:10px;background:#1e2a44;color:#a5b4fc}
+.nav .cnt:empty{display:none}
+.side .foot{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11.5px;color:var(--mut)}
+.side .foot .r{display:flex;align-items:center;gap:8px;padding:4px 10px;white-space:nowrap}
+.collapse{background:none;border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:5px 9px;cursor:pointer;margin:6px 8px 0;font:inherit;font-size:12px;white-space:nowrap}
+.app.mini .side{width:64px;flex-basis:64px}
+.app.mini .side .lbl,.app.mini .brand div,.app.mini .nav .grp,.app.mini .nav .cnt,.app.mini .side .foot .t{display:none}
+.content{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 28px;background:rgba(13,19,32,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.topbar h1{font-size:18px;margin:0;font-weight:600}.topbar .sub{color:var(--mut);font-size:12px}
+.topbar .sp{flex:1}
+main{width:100%;max-width:1640px;margin:0 auto;padding:20px 28px 60px}
+@media(max-width:1000px){.side{width:64px;flex-basis:64px}.side .lbl,.brand div,.nav .grp,.nav .cnt,.side .foot .t{display:none}.collapse{display:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.5 Consolas,monospace;resize:vertical}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px 14px;cursor:pointer;font:inherit}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mut{color:var(--mut)}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:10px 14px;color:var(--mut);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--txt)}
+.prog{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:12px;display:none}
+.prog>div{height:100%;width:0;background:var(--acc);transition:width .3s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--nh);border-radius:8px;padding:10px 14px;cursor:pointer}
+.stat b{display:block;font-size:24px}
+.stat span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.stat.on{outline:2px solid var(--acc)}
+input[type=text],input[type=password],select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font:inherit}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em;background:var(--panel);white-space:nowrap}
+tr.ioc{cursor:pointer}
+tr.ioc:hover td{background:var(--panel2)}
+td.ioc-v{font-family:Consolas,monospace;word-break:break-all;min-width:200px;max-width:360px}
+td.find{font-size:12px;min-width:240px;max-width:440px}
+td.nw,.htbl td.nw{white-space:nowrap}
+.b{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.b.Malicious,.b.malicious{background:var(--mal)}.b.Suspicious,.b.suspicious{background:var(--sus)}
+.b.Clean,.b.clean{background:var(--cln)}.b.No-Hits,.b.info{background:var(--nh)}
+.b.Not-Routable,.b.unknown{background:var(--nr)}.b.Error{background:var(--err)}
+.st{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--mut)}
+.st.error{color:#f87171;border-color:#7f1d1d}.st.ok{color:#86efac;border-color:#14532d}
+.t{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase}
+.score{font-weight:700}
+.detail td{background:#10182a;padding:14px}
+.dwrap{position:sticky;left:14px;width:calc(var(--dw,1200px) - 28px);max-width:100%;min-width:320px}
+.seen,.blk,.rbadge{white-space:nowrap;word-break:normal}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;border-top:3px solid var(--nh)}
+.pc.malicious{border-top-color:var(--mal)}.pc.suspicious{border-top-color:var(--sus)}.pc.clean{border-top-color:var(--cln)}
+.pc.skipped,.pc.error{opacity:.7}
+.pc.wide{grid-column:1/-1}
+.pc h4{margin:0 0 6px;font-size:13px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pc h4 .sp{flex:1}
+.pc .sum{font-size:12.5px;margin-bottom:6px;overflow-wrap:break-word;line-height:1.5}
+.pc a{color:var(--acc);font-size:12px;text-decoration:none}
+.kv{font-size:12px;overflow-wrap:break-word;line-height:1.5}
+.kv div{padding:2px 0;border-bottom:1px dotted #26304a}
+.kv b{color:var(--mut);font-weight:600}
+.kv .tw{overflow-x:auto;margin:6px 0 4px;border:1px solid #233050;border-radius:6px}
+.kv table{font-size:11.5px;margin:0;width:100%}
+.kv table td,.kv table th{padding:5px 8px;position:static;border-bottom:1px solid #1f2a44;line-height:1.45}
+.kv table th{text-transform:none;letter-spacing:0;font-size:11px;background:#111a2c;color:#9fb0cf}
+.kv table tr:last-child td{border-bottom:none}
+.kv td.nw{white-space:nowrap}.kv td.md{min-width:150px}.kv td.lg{min-width:280px}
+.kv td.mono{font-family:Consolas,monospace;font-size:11px;word-break:break-all;min-width:180px}
+details summary{cursor:pointer;color:var(--mut);font-size:12px}
+.rule{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:8px;background:#0d1424}
+.rule .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.rule .rm{font-size:11.5px;color:var(--mut);margin-top:3px;word-break:break-word}
+.rule pre{background:#070b14;border:1px solid #1e2a44;border-radius:5px;padding:8px;font-size:11.5px;max-height:420px;overflow:auto;white-space:pre;margin:6px 0 0;color:#d6e2ff}
+.rt{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:700;color:#fff;background:#4f46e5}
+.rt.sigma{background:#0e7490}.rt.snort{background:#a16207}.rt.qr{background:#1f6feb}
+.aqlbox{margin-top:8px;border:1px solid #1f3b73;border-radius:6px;padding:8px 10px;background:#0b1630}
+.aqlbox pre{background:#060c1a;border:1px solid #1e2a44;border-radius:5px;padding:8px;font-size:11.5px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:6px 0 0;color:#cfe3ff}
+.aqlwarn{font-size:11.5px;color:#fcd34d;margin-top:5px}.aqlwarn div{padding:1px 0}
+.aqlerr{font-size:12px;color:#fca5a5;margin-top:6px}
+#aqlOut pre{background:#060c1a;border:1px solid #1e2a44;border-radius:8px;padding:12px;font-size:12.5px;white-space:pre-wrap;word-break:break-word;color:#cfe3ff;min-height:120px}
+.rbtn{font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);cursor:pointer}
+.rbadge{display:inline-block;margin-top:3px;font-size:10.5px;padding:1px 6px;border-radius:4px;background:#312e81;color:#c7d2fe;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:10;overflow:auto}
+.modal.on{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:860px;width:100%;padding:20px}
+.krow{display:grid;grid-template-columns:1fr 1.3fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.krow input{width:100%}
+.krow small{display:block;color:var(--mut);font-family:Consolas,monospace}
+.ok{color:#86efac}.no{color:var(--mut)}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:8px;display:none;z-index:20}
+.empty{text-align:center;color:var(--mut);padding:30px}
+.tabs{display:flex;gap:4px}.tab{background:none;border:1px solid transparent;color:var(--mut);padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.tab.on{color:var(--txt);background:var(--panel2);border-color:var(--line)}
+.seen{display:inline-block;margin-top:3px;font-size:10.5px;padding:1px 6px;border-radius:4px;background:#1e2a44;color:#a5b4fc;font-family:"Segoe UI",sans-serif}
+.htbl td{font-size:13px}.htbl td.mono{font-family:Consolas,monospace;word-break:break-all;min-width:210px;max-width:440px}
+.link{color:var(--acc);cursor:pointer;background:none;border:none;font:inherit;padding:0}
+.danger{border-color:#7f1d1d!important;color:#fca5a5}
+.modesw{display:flex;align-items:center;gap:8px}
+.modesw .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel2)}
+.seg button{background:none;border:none;color:var(--mut);padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on[data-mode=osint]{background:#14532d;color:#dcfce7}
+.seg button.on[data-mode=rf]{background:#1e3a8a;color:#dbeafe}
+.seg .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+.seg .dot.ok{background:#4ade80}.seg .dot.no{background:#f87171}
+.mbadge{white-space:nowrap;display:inline-block;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:4px;color:#fff;background:#166534}
+.mbadge.rf{background:#1d4ed8}
+.modeinfo{font-size:12px;color:var(--mut);margin-top:8px}
+.blk{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:#7f1d1d;color:#fecaca;font-family:"Segoe UI",sans-serif}
+.blk.Unblocked{background:#3f3f46;color:#e4e4e7}
+.recap{display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;background:#1e2a44;border:1px solid #2f3f66;font-size:13px}
+.recap b{font-size:15px}.recap .warn{color:#fca5a5}
+.res-tbl td{font-size:12.5px}
+/* ---------- threat actor hunt */
+.hgrid{display:grid;grid-template-columns:1.4fr 1fr 140px 160px;gap:12px;align-items:end}
+.hgrid label{display:block;font-size:11.5px;color:var(--mut);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.hgrid input,.hgrid select{width:100%}
+.pills{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.pills button{background:var(--panel2);border:none;color:var(--mut);padding:8px 14px;font:inherit;cursor:pointer;font-weight:600}
+.pills button+button{border-left:1px solid var(--line)}
+.pills button.on{background:#1e2a44;color:var(--txt)}
+.pills button.on.mal{background:#5b1a1d;color:#fecaca}.pills button.on.sus{background:#5a3412;color:#fed7aa}
+.notes{font-size:12.5px}.notes div{padding:2px 0}.notes .w{color:#fca5a5}
+.hplat td{font-size:12.5px}
+.req label{display:block;font-size:11.5px;color:var(--mut);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.req label b{color:#fca5a5}
+.req input.need{border-color:#b91c1c;box-shadow:0 0 0 2px rgba(185,28,28,.25)}
+.bgrid{display:grid;grid-template-columns:260px 240px 1fr;gap:12px;align-items:end}
+.bgrid input{width:100%}
+.tk{display:inline-block;font-family:Consolas,monospace;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:4px;background:#172554;color:#bfdbfe;border:1px solid #1e3a8a;cursor:pointer;white-space:nowrap;margin:1px 2px 1px 0}
+.tk:hover{border-color:#60a5fa}
+@media(max-width:1000px){.bgrid{grid-template-columns:1fr}}
+@media(max-width:1100px){.hgrid{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){.krow{grid-template-columns:1fr}main{padding:16px}.hgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside class="side">
+  <div class="brand"><span class="logo">CTI</span><div><b>SOC CTI Hub</b><small>IOC Threat Intelligence</small></div></div>
+  <nav class="nav" id="nav">
+    <div class="grp">Investigate</div>
+    <a data-page="Enrich" class="on" title="Enrich IOCs"><span class="ic">&#128269;</span><span class="lbl">Enrich IOCs</span></a>
+    <a data-page="Hunt" title="Threat Actor Hunt"><span class="ic">&#127919;</span><span class="lbl">Threat Actor Hunt</span></a>
+    <a data-page="Pack" title="Detection Pack - consolidated YARA / Sigma / QRadar AQL"><span class="ic">&#128230;</span><span class="lbl">Detection Pack</span></a>
+    <a data-page="Aql" title="Sigma to QRadar AQL"><span class="ic">&#129520;</span><span class="lbl">Sigma &rarr; QRadar AQL</span></a>
+    <div class="grp">Respond</div>
+    <a data-page="Block" title="Block Register"><span class="ic">&#128683;</span><span class="lbl">Block Register</span><span class="cnt" id="navBlk"></span></a>
+    <div class="grp">Records</div>
+    <a data-page="Hist" title="History (Master DB)"><span class="ic">&#128451;</span><span class="lbl">History (Master DB)</span></a>
+    <div class="grp">Settings</div>
+    <a data-page="Keys" title="API Keys &amp; Sources"><span class="ic">&#128273;</span><span class="lbl">API Keys &amp; Sources</span></a>
+  </nav>
+  <div class="foot">
+    <div class="r" title="Recorded Future API key"><span id="sideRf" style="width:8px;height:8px;border-radius:50%;background:#64748b;flex:0 0 8px"></span><span class="t">Recorded Future key</span></div>
+    <div class="r" title="Master database"><span>&#128190;</span><span class="t" id="sideDb">Master DB</span></div>
+    <button class="collapse" id="collapseBtn" title="Collapse / expand sidebar">&#171; <span class="lbl">Collapse</span></button>
+  </div>
+</aside>
+<div class="content">
+<div class="topbar">
+  <div><h1 id="pageTitle">Enrich IOCs</h1><div class="sub" id="hdrSub">IP (v4/v6) &middot; Domain &middot; URL &middot; File-hash enrichment</div></div>
+  <div class="sp"></div>
+  <div class="modesw" id="modeSw" title="Choose which intelligence sources the enrichment uses">
+    <span class="lbl">Enrichment source</span>
+    <div class="seg" id="modeSeg">
+      <button data-mode="osint" class="on"><span class="dot"></span>Open Source</button>
+      <button data-mode="rf"><span class="dot" id="rfDot"></span>Recorded Future</button>
+    </div>
+  </div>
+</div>
+<main>
+<section id="tabEnrich">
+  <div class="card">
+    <textarea id="input" placeholder="Paste IOCs - one per line, or any free text / defanged notation:
+8.8.8.8
+2606:4700:4700::1111
+evil[.]example[.]com
+hxxps://malicious[.]site/login.php
+44d88612fea8a8f36de82e1278abb02f  (MD5 / SHA1 / SHA256 / SHA512 / SSDEEP / TLSH)"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="scanBtn">Enrich IOCs</button>
+      <label class="drop" id="drop">Upload list (.txt / .csv / .xlsx) &ndash; click or drop
+        <input type="file" id="file" accept=".txt,.csv,.tsv,.log,.xlsx,.xlsm" hidden></label>
+      <button class="btn" id="clearBtn">Clear</button>
+      <input type="text" id="label" placeholder="Case / ticket label (optional)" style="min-width:220px">
+      <label class="mut" title="Ignore cached lookups and query every platform again"><input type="checkbox" id="fresh"> Force refresh</label>
+      <span class="mut" id="detected"></span>
+    </div>
+    <div class="modeinfo" id="modeInfo"></div>
+    <div class="prog" id="prog"><div></div></div>
+    <div class="mut" id="progTxt" style="margin-top:6px;font-size:12px"></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card" id="resCard" style="display:none">
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="search" placeholder="Filter results..." style="min-width:220px">
+      <select id="fType"><option value="">All types</option><option value="ip">IP</option><option value="domain">Domain</option><option value="url">URL</option><option value="hash">Hash</option></select>
+      <select id="sort"><option value="risk">Sort: Risk (high &rarr; low)</option><option value="input">Sort: Input order</option></select>
+      <span id="resMode"></span>
+      <button class="btn" id="copyBad" title="Copy Malicious + Suspicious IOCs">Copy flagged IOCs</button>
+      <button class="btn" id="copyToBlock" title="Malicious IOCs that are not yet confirmed blocked - send these to the blocking team">Copy malicious (not blocked)</button>
+      <label class="mut" title="Show platforms that errored, were skipped or returned nothing"><input type="checkbox" id="showErr"> Show errors / empty sources</label>
+      <div style="flex:1"></div>
+      <label class="mut"><input type="checkbox" id="defang" checked> Defang IOCs in reports</label>
+      <span class="mut">Download:</span>
+      <button class="btn dl" data-f="xlsx" disabled>Excel</button>
+      <button class="btn dl" data-f="pdf" disabled>PDF</button>
+      <button class="btn dl" data-f="csv" disabled>CSV</button>
+      <button class="btn dl" data-f="json" disabled>JSON</button>
+      <button class="btn dl" data-f="rules" disabled title="Every YARA / Sigma rule of this scan ONCE (deduplicated) + consolidated QRadar AQL: one .yar, one .yml, one .aql">Detection Pack (ZIP)</button>
+    </div>
+    <div class="recap" id="recap"></div>
+    <div style="overflow:auto" id="resWrap">
+    <table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    </div>
+    <div class="row" id="moreRow" style="justify-content:center;margin-top:10px;display:none"><button class="btn" id="moreBtn">Show more</button></div>
+  </div>
+</section>
+
+<section id="tabBlock" style="display:none">
+  <div class="card">
+    <h3 style="margin:0 0 6px">Update block status</h3>
+    <div class="mut" style="font-size:13px;margin-bottom:10px">Paste the IOCs the blocking team has confirmed as blocked (or unblocked) and enter the <b>BMC Remedy ticket</b> they were actioned under. The status and the Remedy ticket are stored permanently in the master database and shown every time these IOCs are checked again.</div>
+    <textarea id="bInput" placeholder="IOCs confirmed blocked - one per line (defanged OK)" style="min-height:120px"></textarea>
+    <div class="bgrid req" style="margin-top:10px">
+      <div><label>BMC Remedy ticket # <b>*</b></label><input type="text" id="bTicket" placeholder="e.g. INC000012345678 / CRQ000000123456" autocomplete="off" style="font-family:Consolas,monospace;text-transform:uppercase"></div>
+      <div><label>Blocked by / team</label><input type="text" id="bBy" placeholder="e.g. Network Security"></div>
+      <div><label>Note</label><input type="text" id="bNote" placeholder="optional - firewall, proxy, EDR, scope..."></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="bBlock">Mark as Blocked</button>
+      <button class="btn" id="bUnblock">Mark as Unblocked</button>
+      <span class="mut" id="bDetected"></span>
+    </div>
+    <div id="bResult" style="margin-top:12px;overflow:auto"></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <h3 style="margin:0">Block register</h3><span class="mut" id="bCounts"></span>
+      <div style="flex:1"></div>
+      <input type="text" id="bq" placeholder="Search IOC or BMC Remedy ticket..." style="min-width:260px">
+      <select id="bStatus"><option value="">All statuses</option><option value="Blocked">Blocked</option><option value="Unblocked">Unblocked</option></select>
+      <button class="btn" id="bExport">Export register (CSV)</button>
+    </div>
+    <div id="bList" style="margin-top:12px;overflow:auto"></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <h3 style="margin:0">BMC Remedy tickets</h3><span class="mut" style="font-size:13px">Every ticket IOCs were blocked / unblocked under - click one to see its IOCs</span>
+      <div style="flex:1"></div>
+      <input type="text" id="tq" placeholder="Find ticket..." style="min-width:200px;font-family:Consolas,monospace">
+    </div>
+    <div id="tList" style="margin-top:12px;overflow:auto"></div>
+    <div id="tDetail" style="margin-top:12px;overflow:auto"></div>
+  </div>
+</section>
+
+<section id="tabHist" style="display:none">
+  <div class="card">
+    <div class="row">
+      <h3 style="margin:0">Master database</h3><span class="mut" id="dbStats"></span>
+      <div style="flex:1"></div>
+      <button class="btn" id="hExport">Export full history (CSV)</button>
+      <button class="btn" id="hCache" title="Clear the lookup cache (memory + disk)">Clear cache</button>
+      <button class="btn danger" id="hClear">Delete all history</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="hq" placeholder="Search any IOC across all past scans (IP, domain, URL, hash, partial ok)..." style="flex:1;min-width:280px">
+      <button class="btn pri" id="hSearch">Search</button>
+    </div>
+    <div id="hResults" style="margin-top:12px;overflow:auto"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 10px">Past scans</h3>
+    <div style="overflow:auto"><table class="htbl" id="hScans"></table></div>
+    <div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="hMore">Load more</button></div>
+  </div>
+</section>
+
+<section id="tabHunt" style="display:none">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <h3 style="margin:0">Hunt a threat actor</h3>
+      <span class="mut" style="font-size:13px">Find IOCs attributed to / associated with an actor, split into Malicious and Suspicious.</span>
+      <div style="flex:1"></div>
+      <span class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Hunt source</span>
+      <div class="pills" id="hMode"><button data-m="osint" class="on">Open Source</button><button data-m="rf">Recorded Future</button></div>
+    </div>
+    <div class="hgrid">
+      <div><label>Threat actor name &amp; aliases (comma-separated)</label><input type="text" id="haActor" placeholder="e.g. APT29, Cozy Bear, Nobelium"></div>
+      <div class="rfonly"><label>RF entity ID (optional override)</label><input type="text" id="haRfId" placeholder="leave blank to auto-match"></div>
+      <div><label>Max IOCs per source</label><input type="text" id="haMax" value="500" inputmode="numeric"></div>
+      <div class="rfonly"><label>RF technical-link window</label><select id="haTf"><option value="-30d">Last 30 days</option><option value="-90d">Last 90 days</option><option value="-365d" selected>Last 12 months</option><option value="-730d">Last 2 years</option></select></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn pri" id="haGo">Hunt threat actor</button>
+      <span class="mut" id="haProg" style="font-size:12.5px"></span>
+    </div>
+    <div class="modeinfo" id="haInfo"></div>
+  </div>
+
+  <div id="haOut" style="display:none">
+    <div class="stats" id="haStats"></div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <div class="pills" id="haTab"><button data-v="Malicious" class="on mal">Malicious <span id="haNM"></span></button><button data-v="Suspicious" class="sus">Suspicious <span id="haNS"></span></button><button data-v="">All</button></div>
+        <input type="text" id="haQ" placeholder="Filter..." style="min-width:200px">
+        <select id="haType"><option value="">All types</option><option value="ip">IP</option><option value="domain">Domain</option><option value="url">URL</option><option value="hash">Hash</option></select>
+        <div style="flex:1"></div>
+        <button class="btn" id="haToEnrich" title="Send the malicious IOCs to Enrich IOCs for full multi-platform enrichment">Enrich malicious &rarr;</button>
+        <button class="btn" id="haCopy">Copy shown IOCs</button>
+        <label class="mut"><input type="checkbox" id="haDefang" checked> Defang</label>
+        <span class="mut">Download:</span>
+        <button class="btn" id="haXlsx">Excel</button><button class="btn" id="haCsv">CSV</button>
+      </div>
+      <div style="overflow:auto"><table class="htbl" id="haTbl"></table></div>
+      <div class="row" id="haMoreRow" style="justify-content:center;margin-top:10px;display:none"><button class="btn" id="haMore">Show more</button></div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:flex-start;gap:28px">
+        <div style="min-width:320px"><h3 style="margin:0 0 8px">By source</h3><table class="htbl hplat" id="haPlat"></table></div>
+        <div style="flex:1;min-width:280px"><h3 style="margin:0 0 8px">Run notes</h3><div class="notes" id="haNotes"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 10px">Past hunts</h3>
+    <div style="overflow:auto"><table class="htbl" id="haPast"></table></div>
+  </div>
+</section>
+
+<section id="tabPack" style="display:none">
+  <div class="card">
+    <div class="row" style="margin-bottom:6px"><h3 style="margin:0">Detection Pack</h3>
+      <span class="mut" style="font-size:13px">Every YARA and Sigma rule exactly once, plus the fewest possible QRadar AQL queries - hand this to the SIEM team instead of per-IOC rule files.</span></div>
+    <div class="row" style="margin-top:10px">
+      <span class="mut">Source</span>
+      <select id="pkSrc"><option value="scan">Current scan</option><option value="h7">Master DB - last 7 days</option><option value="h30" selected>Master DB - last 30 days</option><option value="h90">Master DB - last 90 days</option><option value="hall">Master DB - all scans</option></select>
+      <span class="mut">Rules</span>
+      <select id="pkScope"><option value="all">All linked rules (IOC + related malware)</option><option value="direct">Only rules linked directly to the IOCs (smallest)</option></select>
+      <button class="btn pri" id="pkGo">Build pack</button>
+      <span class="mut" id="pkMeta" style="font-size:12.5px"></span>
+    </div>
+  </div>
+  <div id="pkOut" style="display:none">
+    <div class="stats" id="pkStats"></div>
+    <div class="card">
+      <div class="row"><h3 style="margin:0">Download</h3><span class="mut" style="font-size:13px">one file per technology</span><div style="flex:1"></div>
+        <button class="btn pri pkdl" data-f="zip">Everything (ZIP)</button>
+        <button class="btn pkdl" data-f="yar">YARA (.yar)</button><button class="btn pkdl" data-f="yml">Sigma (.yml)</button>
+        <button class="btn pkdl" data-f="aql">QRadar AQL (.aql)</button><button class="btn pkdl" data-f="csv">Index (.csv)</button></div>
+      <div class="notes" id="pkNotes" style="margin-top:8px"></div>
+    </div>
+    <div class="card"><h3 style="margin:0 0 8px">Consolidated QRadar AQL</h3><div id="pkQueries"></div></div>
+    <div class="card"><div class="row" style="align-items:flex-start;gap:24px">
+      <div style="flex:1;min-width:320px"><h3 style="margin:0 0 8px">Unique YARA rules</h3><div style="overflow:auto;max-height:420px"><table class="htbl" id="pkYara"></table></div></div>
+      <div style="flex:1;min-width:320px"><h3 style="margin:0 0 8px">Unique Sigma rules</h3><div style="overflow:auto;max-height:420px"><table class="htbl" id="pkSigma"></table></div></div>
+    </div></div>
+  </div>
+</section>
+
+<section id="tabAql" style="display:none">
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <h3 style="margin:0">Convert a Sigma rule to IBM QRadar AQL</h3>
+      <span class="mut" style="font-size:13px">Sigma rules returned by Recorded Future are converted automatically - use this page for any other rule.</span>
+    </div>
+    <textarea id="sgIn" style="min-height:260px" placeholder="Paste a Sigma rule (YAML), e.g.
+
+title: Suspicious Encoded PowerShell
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains: ' -enc '
+  condition: selection"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="sgGo">Convert to AQL</button>
+      <span class="mut">Time window</span>
+      <select id="sgWin"><option value="">From rule / default (24 h)</option><option>LAST 15 MINUTES</option><option>LAST 1 HOURS</option><option>LAST 24 HOURS</option><option>LAST 7 DAYS</option><option>LAST 30 DAYS</option></select>
+      <button class="btn" id="sgClear">Clear</button>
+      <span class="mut" id="sgMeta" style="font-size:12.5px"></span>
+    </div>
+  </div>
+  <div class="card" id="aqlOut" style="display:none">
+    <div class="row" style="margin-bottom:6px">
+      <h3 style="margin:0">QRadar AQL</h3><span class="mut" id="sgTitle"></span>
+      <div style="flex:1"></div>
+      <button class="btn" id="sgCopy">Copy AQL</button><button class="btn" id="sgCopy1">Copy (one line)</button><button class="btn" id="sgSave">Download .aql</button>
+    </div>
+    <pre id="sgAql"></pre>
+    <div class="aqlwarn" id="sgWarn"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 6px">Field mapping</h3>
+    <div class="mut" style="font-size:13px;line-height:1.6">Sigma field names (CommandLine, Image, TargetFilename...) are translated to QRadar event properties using
+      <code id="sgMap">aql_field_map.json</code>. Native Ariel columns (sourceip, destinationip, username...) are used as-is; everything else is a
+      <b>custom event property</b> and must exist in your QRadar under that exact name (Admin &rsaquo; Custom Event Properties).
+      Edit the file to match your environment - changes apply on the next conversion, no restart needed. Unmapped fields are listed as notes.</div>
+  </div>
+</section>
+
+<section id="tabKeys" style="display:none">
+  <div class="card">
+  <h3 style="margin:0 0 4px">API keys</h3>
+  <p class="mut" style="font-size:13px">Zero-key sources run out of the box. Add keys to unlock more platforms. Leave a field blank to keep the current key. Keys are held in memory; tick &ldquo;Save to .env&rdquo; to persist them locally.</p>
+  <div id="krows"></div>
+  <div class="row" style="margin-top:14px">
+    <label><input type="checkbox" id="persist" checked> Save to .env</label>
+    <div style="flex:1"></div>
+    <button class="btn pri" id="kSave">Save keys</button>
+  </div>
+  </div>
+  <div class="card"><h3 style="margin:0 0 10px">Platforms</h3>
+  <div style="overflow:auto"><table id="srcTbl" class="htbl"></table></div></div>
+  <div class="card">
+  <div class="row"><h3 style="margin:0;flex:1">Network check</h3><button class="btn" id="diagBtn">Test connectivity</button></div>
+  <div id="diag" class="kv" style="margin-top:8px"></div>
+</div>
+</section>
+</main>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERDICTS=['Malicious','Suspicious','Clean','No Hits','Not Routable','Error'];
+const VC={Malicious:'var(--mal)',Suspicious:'var(--sus)',Clean:'var(--cln)','No Hits':'var(--nh)','Not Routable':'var(--nr)',Error:'var(--err)'};
+const ORDER=Object.fromEntries(VERDICTS.map((v,i)=>[v,i]));
+let JOB=null, RES=[], SINCE=0, TIMER=null, OPEN=new Set(), VFILTER='', LIMIT=300, RAF=0;
+const scheduleRender=()=>{if(!RAF)RAF=requestAnimationFrame(()=>{RAF=0;render()})};
+
+// ---------- enrichment mode: 'osint' (open-source platforms) | 'rf' (Recorded Future only)
+const MODE_LABEL={osint:'Open Source',rf:'Recorded Future'};
+const MODE_INFO={osint:'Open Source mode: VirusTotal, AbuseIPDB, OTX, GreyNoise, Shodan, URLScan, abuse.ch (URLhaus / ThreatFox / MalwareBazaar), CIRCL, RDAP/WHOIS, DNS, crt.sh, IP Geo. Recorded Future is NOT queried.',
+  rf:'Recorded Future mode: RF risk score, criticality, triggered risk rules & evidence, related malware / threat actors / MITRE, location / ASN, first & last seen, plus Insikt YARA / Sigma detection rules. Open-source platforms are NOT queried.'};
+let MODE='osint', VIEWMODE='osint', RF_READY=false, PAGE='Enrich', HMODE='osint';
+try{const m=localStorage.getItem('ioc_mode');if(MODE_LABEL[m])MODE=m}catch(e){}
+
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3500)}
+async function api(url,opt){const r=await fetch(url,opt);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+const post=(u,b)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+
+function setMode(m){
+  MODE=m;try{localStorage.setItem('ioc_mode',m)}catch(e){}
+  $$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  $('#scanBtn').textContent=`Enrich via ${MODE_LABEL[m]}`;
+  if(PAGE==='Enrich')$('#hdrSub').innerHTML=`IP (v4/v6) &middot; Domain &middot; URL &middot; File-hash enrichment &middot; <b>${MODE_LABEL[m]}</b>`;
+  $('#modeInfo').textContent=MODE_INFO[m]+(m==='rf'&&!RF_READY?'  ⚠ RF API key not configured - add it under "API Keys & Sources".':'');
+}
+function setRf(ready){RF_READY=!!ready;$('#rfDot').className='dot '+(RF_READY?'ok':'no');$('#sideRf').style.background=RF_READY?'#4ade80':'#f87171';
+  $('#rfDot').parentElement.title=RF_READY?'RF API key configured':'RF API key not configured';if(PAGE==='Enrich')setMode(MODE);if($('#haInfo'))setHMode(HMODE)}
+async function refreshRf(){try{setRf((await api('/api/keys')).rf_ready)}catch(e){}}
+
+// ---------- detection preview
+let dT;
+function showCounts(c){const n=c.ip+c.domain+c.url+(c.hash||0);$('#detected').textContent=n?`Detected ${n} IOC(s): ${c.ip} IP · ${c.domain} domain · ${c.url} URL · ${c.hash||0} hash`:''}
+$('#input').addEventListener('input',()=>{clearTimeout(dT);dT=setTimeout(async()=>{try{showCounts((await post('/api/parse',{text:$('#input').value})).counts)}catch(e){}},350)});
+
+// ---------- upload
+async function upload(f){
+  const fd=new FormData();fd.append('file',f);
+  try{const j=await api('/api/upload',{method:'POST',body:fd});
+    const cur=$('#input').value.trim();$('#input').value=(cur?cur+'\n':'')+j.text;
+    $('#input').dispatchEvent(new Event('input'));toast(`${f.name}: ${j.count} IOC(s) extracted`)}
+  catch(e){toast('Upload failed: '+e.message)}
+}
+$('#file').addEventListener('change',e=>{if(e.target.files[0])upload(e.target.files[0]);e.target.value=''});
+const drop=$('#drop');
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])upload(e.dataTransfer.files[0])});
+$('#clearBtn').onclick=()=>{$('#input').value='';showCounts({ip:0,domain:0,url:0,hash:0})};
+
+// ---------- scan
+$('#scanBtn').onclick=async()=>{
+  const text=$('#input').value.trim(); if(!text) return toast('Paste IOCs or upload a list first');
+  try{
+    if(MODE==='rf'&&!RF_READY){toast('Add your Recorded Future API key first (API Keys & Sources)');go('Keys');return}
+    const j=await post('/api/scan',{text,label:$('#label').value,fresh:$('#fresh').checked,mode:MODE});
+    clearTimeout(TIMER);
+    JOB=j.job_id;setViewMode(j.mode||MODE);RES=[];SINCE=0;OPEN.clear();VFILTER='';LIMIT=300;
+    $('#scanBtn').disabled=true;$$('.dl').forEach(b=>b.disabled=true);
+    $('#prog').style.display='block';$('#resCard').style.display='block';
+    if(j.truncated)toast(`Only the first ${j.max} IOCs will be enriched (MAX_IOCS)`);
+    render();poll();
+  }catch(e){toast(e.message)}
+};
+async function poll(){
+  try{
+    const j=await api(`/api/scan/${JOB}?since=${SINCE}`);
+    if(j.mode&&j.mode!==VIEWMODE)setViewMode(j.mode);
+    RES.push(...j.results);SINCE=j.next;
+    $('#prog>div').style.width=(100*j.done/Math.max(1,j.total))+'%';
+    const lbl=j.label?` [${j.label}]`:'';
+    $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] `+(j.status==='complete'?`${j.from_history?'Loaded from history':'Complete'}${lbl} - ${j.total} IOC(s)${j.from_history?' scanned '+(j.created||''):' enriched in '+j.elapsed+'s'}`:`Enriching${lbl}... ${j.done}/${j.total} (${j.elapsed}s)`);
+    if(j.results.length)scheduleRender();
+    if(j.status==='complete'){$('#scanBtn').disabled=false;$$('.dl').forEach(b=>b.disabled=false);scheduleRender();return}
+  }catch(e){toast('Polling error: '+e.message);$('#scanBtn').disabled=false;return}
+  TIMER=setTimeout(poll,700);
+}
+
+// ---------- render
+const HEADS={osint:['IOC','Type','Verdict','Score','Country / File','ASN / Org / Family','VirusTotal','AbuseIPDB','OTX','GreyNoise','abuse.ch','Key findings'],
+  rf:['IOC','Type','Verdict','RF Risk','Country / ASN','Risk rules','Top risk rules','Related malware','Threat actors','First / last seen','Key findings']};
+function setViewMode(m){VIEWMODE=MODE_LABEL[m]?m:'osint';
+  $('#thead').innerHTML='<tr>'+HEADS[VIEWMODE].map(h=>`<th>${h}</th>`).join('')+'</tr>';
+  $$('.dl[data-f=rules]').forEach(b=>b.style.display=VIEWMODE==='rf'?'':'none');
+  $('#resMode').innerHTML=`<span class="mbadge ${VIEWMODE}">${MODE_LABEL[VIEWMODE]}</span>`;}
+function renderStats(){
+  const c=Object.fromEntries(VERDICTS.map(v=>[v,0]));RES.forEach(r=>c[r.verdict]=(c[r.verdict]||0)+1);
+  const seenN=RES.filter(isSeen).length, blkN=RES.filter(isBlocked).length;
+  $('#stats').innerHTML=`<div class="stat ${VFILTER===''?'on':''}" data-v="" style="border-left-color:var(--acc)"><b>${RES.length}</b><span>Total</span></div>`+
+    VERDICTS.map(v=>`<div class="stat ${VFILTER===v?'on':''}" data-v="${v}" style="border-left-color:${VC[v]}"><b>${c[v]}</b><span>${v}</span></div>`).join('')+
+    `<div class="stat ${VFILTER==='seen'?'on':''}" data-v="seen" style="border-left-color:#a5b4fc"><b>${seenN}</b><span>Checked before</span></div>`+
+    `<div class="stat ${VFILTER==='blocked'?'on':''}" data-v="blocked" style="border-left-color:#7f1d1d"><b>${blkN}</b><span>Already blocked</span></div>`;
+  renderRecap(seenN,blkN);
+  $$('.stat').forEach(s=>s.onclick=()=>{VFILTER=s.dataset.v;render()});
+}
+function filtered(){
+  const q=$('#search').value.toLowerCase(), t=$('#fType').value;
+  const vf=r=>!VFILTER||(VFILTER==='seen'?isSeen(r):VFILTER==='blocked'?isBlocked(r):r.verdict===VFILTER);
+  let rows=RES.filter(r=>vf(r)&&(!t||r.type===t)&&(!q||JSON.stringify([r.ioc,r.facts]).toLowerCase().includes(q)));
+  if($('#sort').value==='risk')rows.sort((a,b)=>(ORDER[a.verdict]-ORDER[b.verdict])||(b.score-a.score)||(a.index-b.index));
+  else rows.sort((a,b)=>a.index-b.index);
+  return rows;
+}
+const isSeen=r=>!!(r.history&&r.history.times_seen);
+const isBlocked=r=>!!(r.block&&r.block.status==='Blocked');
+function blkBadge(b){if(!b||!b.status)return '';const when=String((b.status==='Blocked'?b.first_blocked:b.updated_at)||'').slice(0,10);
+  return `<br><span class="blk ${esc(b.status)}" title="${esc([b.blocked_by,b.note].filter(Boolean).join(' - '))}">${b.status==='Blocked'?'&#128683; BLOCKED':'UNBLOCKED'} ${esc(when)}${b.ticket?' · Remedy '+esc(b.ticket):''}</span>`}
+function renderRecap(seenN,blkN){
+  const el=$('#recap');if(!RES.length){el.style.display='none';return}
+  const malNB=RES.filter(r=>r.verdict==='Malicious'&&!isBlocked(r)).length;
+  const prevMal=RES.filter(r=>isSeen(r)&&['Malicious','Suspicious'].includes(r.history.last_verdict)).length;
+  el.style.display='block';
+  el.innerHTML=`<b>${seenN}</b> of ${RES.length} IOC(s) were received / checked before`+(seenN?` (${prevMal} previously flagged Malicious/Suspicious)`:'')+
+    ` &nbsp;·&nbsp; <b>${blkN}</b> already confirmed blocked &nbsp;·&nbsp; <span class="${malNB?'warn':''}"><b>${malNB}</b> malicious NOT yet blocked</span>`+
+    (malNB?` &nbsp;<button class="btn" style="padding:3px 10px;font-size:12px" onclick="document.getElementById('copyToBlock').click()">Copy them</button>`:'');
+}
+const badge=v=>`<span class="b ${esc(String(v).replace(/ /g,'-'))}">${esc(v)}</span>`;
+function rfCell(v){
+  const m=String(v??'').match(/^(\d+)\s*\((.*)\)$/); if(!m) return esc(v);
+  const s=+m[1], c=s>=65?'var(--mal)':s>=25?'var(--sus)':s>0?'var(--nh)':'var(--cln)';
+  return `<span style="color:${c};font-weight:700">${s}</span> <span class="mut" style="font-size:11px">${esc(m[2])}</span>`;
+}
+const hasRules=f=>f.detection_rules&&!/^(Not found|Error|n\/a)/.test(f.detection_rules);
+const RULES={};
+function rulesHtml(r,p){
+  const rules=(p.data||{}).rules||[];
+  return rules.map((x,n)=>{const k=r.index+':'+n;RULES[k]=x;
+    return `<div class="rule"><div class="rh"><span class="rt ${esc(x.type)}">${esc((x.type||'').toUpperCase())}</span>
+      <b>${esc(x.file_name||x.rule_name||'rule')}</b><span class="mut">${esc(x.title||'')}</span><span style="flex:1"></span>
+      <button class="rbtn" onclick="copyRule('${k}')">Copy</button><button class="rbtn" onclick="saveRule('${k}')">Download</button></div>
+      <div class="rm">Matched on: ${esc(x.matched_on||'')}${x.updated?' · updated '+esc(x.updated):''}${x.entities&&x.entities.length?' · '+esc(x.entities.join(', ')):''}
+      ${x.link?` · <a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Insikt note &#8599;</a>`:''}</div>
+      <details><summary>Show rule source</summary><pre>${esc(x.content||'')}</pre></details>${aqlHtml(x,k)}</div>`}).join('');
+}
+function aqlHtml(x,k){
+  if(String(x.type).toLowerCase()!=='sigma')return '';
+  if(x.aql_error)return `<div class="aqlerr">&#9888; QRadar AQL could not be generated: ${esc(x.aql_error)}</div>`;
+  if(!x.aql)return '';
+  const w=(x.aql_warnings||[]);
+  return `<div class="aqlbox"><div class="rh"><span class="rt qr">IBM QRADAR AQL</span><span class="mut">converted from this Sigma rule - paste into Log Activity &rsaquo; Advanced Search</span><span style="flex:1"></span>
+    <button class="rbtn" onclick="copyAql('${k}',0)">Copy AQL</button><button class="rbtn" onclick="copyAql('${k}',1)">Copy (one line)</button><button class="rbtn" onclick="saveAql('${k}')">Download .aql</button></div>
+    <pre>${esc(x.aql_pretty||x.aql)}</pre>${w.length?`<div class="aqlwarn">${w.map(t=>`<div>&#9888; ${esc(t)}</div>`).join('')}</div>`:''}</div>`;
+}
+function copyAql(k,one){const x=RULES[k];if(x)navigator.clipboard.writeText(one?x.aql:(x.aql_pretty||x.aql)).then(()=>toast('QRadar AQL copied'))}
+function saveAql(k){const x=RULES[k];if(!x)return;const n=(x.file_name||x.rule_name||'sigma_rule').replace(/\.(ya?ml)$/i,'').replace(/[^\w.-]+/g,'_')+'.aql';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([(x.aql_pretty||x.aql)+'\n'],{type:'text/plain'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function copyRule(k){const x=RULES[k];if(x)navigator.clipboard.writeText(x.content||'').then(()=>toast('Rule copied'))}
+function saveRule(k){const x=RULES[k];if(!x)return;const ext={yara:'.yar',sigma:'.yml',snort:'.rules'}[x.type]||'.txt';
+  let n=(x.file_name||x.rule_name||'rule').replace(/[^\w.-]+/g,'_');if(!/\.(yara?|ya?ml|rules)$/i.test(n))n+=ext;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x.content||''],{type:'text/plain'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function modeCells(r,f){
+  if(VIEWMODE==='rf'){
+    const geo=[f.country,f.asn_org].filter(Boolean).join(' · ');
+    const seen=[f.rf_first_seen,f.rf_last_seen].filter(Boolean).join(' → ');
+    return `<td>${rfCell(f.rf)}${hasRules(f)?`<br><span class="rbadge" title="Recorded Future detection rules">&#128737; ${esc(f.detection_rules)}</span>`:''}</td>
+      <td>${esc(geo)}</td><td>${esc(f.rf_rules_triggered)}</td><td style="font-size:12px;max-width:260px">${esc(f.rf_top_rules)}</td>
+      <td style="font-size:12px">${esc(f.rf_malware)}</td><td style="font-size:12px">${esc(f.rf_actors)}</td><td style="font-size:12px;white-space:nowrap">${esc(seen)}</td>`;
+  }
+  const abch=[f.malwarebazaar&&('MB: '+f.malwarebazaar),f.urlhaus&&('URLhaus: '+f.urlhaus),f.threatfox&&('TF: '+f.threatfox),f.circl&&('CIRCL: '+f.circl)].filter(x=>x&&!/Not found|n\/a|Error$/.test(x)).map(esc).join('<br>');
+  const c1=r.type==='hash'?[f.file_type,f.file_name].filter(Boolean).join(' · '):f.country;
+  const c2=r.type==='hash'?f.malware_family:f.asn_org;
+  return `<td class="score">${esc(r.score)}</td><td>${esc(c1)}</td><td>${esc(c2)}</td><td>${esc(f.vt)}</td><td>${esc(f.abuseipdb)}</td><td>${esc(f.otx_pulses)}</td><td>${esc(f.greynoise)}</td><td style="font-size:12px">${abch}</td>`;
+}
+function render(){
+  renderStats();
+  const NC=HEADS[VIEWMODE].length;
+  const rows=filtered();
+  if(!rows.length){$('#tbody').innerHTML=`<tr><td colspan="${NC}" class="empty">${RES.length?'No results match the filter':'Waiting for results...'}</td></tr>`;$('#moreRow').style.display='none';return}
+  $('#moreRow').style.display=rows.length>LIMIT?'flex':'none';$('#moreBtn').textContent=`Show more (${rows.length-LIMIT} hidden)`;
+  $('#tbody').innerHTML=rows.slice(0,LIMIT).map(r=>{
+    const f=r.facts||{}, id=r.index, open=OPEN.has(id), h=r.history;
+    const seen=(h&&h.times_seen?`<br><span class="seen" title="First seen ${esc(h.first_seen)}">Received before: ${h.times_seen}× · last ${esc(h.last_verdict)} ${esc(String(h.last_seen).slice(0,10))}</span>`:'')+blkBadge(r.block);
+    const fnd=String(f.findings||'');
+    return `<tr class="ioc" data-i="${id}"><td class="ioc-v">${open?'&#9662;':'&#9656;'} ${esc(r.ioc)}${seen}${r.resolved_ips&&r.resolved_ips.length&&r.type!=='ip'?`<div class="mut" style="font-size:11px">&rarr; ${esc(r.resolved_ips.slice(0,3).join(', '))}</div>`:''}</td>
+      <td class="t">${esc(r.type)}${f.hash_type?'<br>'+esc(f.hash_type):''}</td><td>${badge(r.verdict)}</td>${modeCells(r,f)}<td class="find">${esc(fnd.length>260?fnd.slice(0,260)+'…':fnd)}</td></tr>`+
+      (open?`<tr class="detail"><td colspan="${NC}"><div class="dwrap">${detail(r)}</div></td></tr>`:'');
+  }).join('');
+  $$('tr.ioc').forEach(tr=>tr.onclick=()=>{const i=+tr.dataset.i;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);render()});
+  fitDetails();
+}
+// expanded detail panels track the visible width of the results area, not the (wider) table
+function fitDetails(){const w=$('#resWrap');if(w)$('#resCard').style.setProperty('--dw',w.clientWidth+'px')}
+window.addEventListener('resize',fitDetails);
+function val(v){
+  if(v===null||v===undefined||v==='')return '';
+  if(Array.isArray(v)){
+    if(!v.length)return '';
+    if(typeof v[0]==='object'&&v[0]!==null){
+      const rows=v.slice(0,15), cols=[...new Set(rows.slice(0,5).flatMap(o=>Object.keys(o)))];
+      const str=x=>typeof x==='object'&&x!==null?JSON.stringify(x):String(x??'');
+      const cls=Object.fromEntries(cols.map(c=>{const vs=rows.map(o=>str(o[c])), mx=Math.max(0,...vs.map(x=>x.length));
+        const mono=vs.some(x=>/^[0-9a-f]{32,}$/i.test(x)||(/^(https?|ftp):\/\//i.test(x)&&x.length>40));
+        return [c,c==='result'?'nw':mono?'mono':mx<=26?'nw':mx>90?'lg':mx>34?'md':'']}));
+      const head=c=>c.replace(/_/g,' ').replace(/^./,m=>m.toUpperCase());
+      return `<div class="tw"><table><tr>${cols.map(c=>`<th>${esc(head(c))}</th>`).join('')}</tr>${rows.map(o=>`<tr>${cols.map(c=>{const s=str(o[c]);
+        return `<td class="${cls[c]}">${/^https?:\/\//.test(s)&&c==='result'?`<a href="${esc(s)}" target="_blank" rel="noopener">open</a>`:esc(s)}</td>`}).join('')}</tr>`).join('')}</table></div>`+(v.length>15?`<div class="mut" style="font-size:11px">+${v.length-15} more</div>`:'');
+    }
+    return esc(v.slice(0,40).join(', '))+(v.length>40?` … (+${v.length-40})`:'');
+  }
+  if(typeof v==='object')return Object.entries(v).map(([k,x])=>`${esc(k)}: ${esc(typeof x==='object'?JSON.stringify(x):x)}`).join('; ');
+  return esc(v);
+}
+function detail(r){
+  const all=r.platforms||[], show=$('#showErr').checked?all:all.filter(p=>p.status==='ok');
+  const hidden=all.length-show.length;
+  if(!show.length)return `<div class="mut">No platform returned intelligence for this IOC${hidden?` (${hidden} empty/error source(s) hidden - tick "Show errors / empty sources")`:''}.</div>`;
+  return (hidden?`<div class="mut" style="font-size:12px;margin-bottom:8px">${hidden} source(s) with errors / no data hidden</div>`:'')+`<div class="pgrid">`+show.map(p=>{
+    const isRules=p.key==='rf_rules'&&p.status==='ok';
+    const wide=isRules||Object.values(p.data||{}).some(v=>Array.isArray(v)&&v.length&&typeof v[0]==='object'&&v[0]!==null&&Object.keys(v[0]).length>2);
+    const kv=Object.entries(p.data||{}).filter(([k])=>!(isRules&&k==='rules')).map(([k,v])=>{const h=val(v);return h?`<div><b>${esc(k.replace(/_/g,' '))}:</b> ${h}</div>`:''}).join('');
+    return `<div class="pc ${p.status==='ok'?esc(p.verdict):esc(p.status)}${wide?' wide':''}">
+      <h4>${esc(p.platform)}<span class="sp"></span><span class="st ${esc(p.status)}">${esc(p.status.replace('_',' '))}</span>${p.status==='ok'?badge(p.verdict):''}</h4>
+      <div class="sum">${esc(p.summary)}</div>
+      ${kv?`<details${['malicious','suspicious'].includes(p.verdict)?' open':''}><summary>Details</summary><div class="kv">${kv}</div></details>`:''}
+      ${isRules?rulesHtml(r,p):''}
+      ${p.link&&!isRules?`<a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open in ${esc(p.platform.split(' - ')[0])} &#8599;</a>`:''}
+      ${p.cached?'<span class="mut" style="font-size:11px"> · cached</span>':''}</div>`}).join('')+`</div>`;
+}
+['#search','#fType','#sort','#showErr'].forEach(s=>$(s).addEventListener('input',()=>{LIMIT=300;scheduleRender()}));
+$('#moreBtn').onclick=()=>{LIMIT+=500;render()};
+$('#copyBad').onclick=()=>{const l=RES.filter(r=>['Malicious','Suspicious'].includes(r.verdict)).map(r=>r.ioc);
+  if(!l.length)return toast('No flagged IOCs');navigator.clipboard.writeText(l.join('\n')).then(()=>toast(`Copied ${l.length} IOC(s)`))};
+$('#copyToBlock').onclick=()=>{const l=RES.filter(r=>r.verdict==='Malicious'&&!isBlocked(r)).map(r=>r.ioc);
+  if(!l.length)return toast('No malicious IOCs waiting for blocking');navigator.clipboard.writeText(l.join('\n')).then(()=>toast(`Copied ${l.length} malicious IOC(s) not yet blocked`))};
+$$('.dl').forEach(b=>b.onclick=()=>{window.location=`/api/report/${JOB}/${b.dataset.f}?defang=${$('#defang').checked?1:0}`});
+
+// ---------- keys modal
+async function loadKeys(){
+  const j=await api('/api/keys');
+  $('#krows').innerHTML=j.keys.map(k=>`<div class="krow"><div>${esc(k.label)}<small>${esc(k.name)}</small></div>
+    <input type="password" data-k="${esc(k.name)}" placeholder="${k.configured?'Configured ('+esc(k.masked)+') - enter to replace':'Paste API key'}" autocomplete="off">
+    <div>${k.configured?`<span class="ok">&#10003; set</span> <button class="btn" data-clr="${esc(k.name)}" style="padding:3px 8px;font-size:12px">Remove</button>`:`<a href="${esc(k.url)}" target="_blank" rel="noopener" style="color:var(--acc);font-size:12px">Get key &#8599;</a>`}</div></div>`).join('');
+  const conf=Object.fromEntries(j.keys.map(k=>[k.name,k.configured]));
+  setRf(j.rf_ready);
+  j.sources.sort((a,b)=>(a.mode===b.mode?0:a.mode==='rf'?1:-1));
+  $('#srcTbl').innerHTML='<tr><th>Mode</th><th>Platform</th><th>IOC types</th><th>Key</th><th>Status</th></tr>'+j.sources.map(s=>{
+    const kn=s.key?s.key.split(' ')[0]:null, opt=s.key&&s.key.includes('optional');
+    const st=!kn||opt||conf[kn]?'<span class="ok">Active</span>':'<span class="no">Needs key</span>';
+    return `<tr><td><span class="mbadge ${esc(s.mode)}">${esc(MODE_LABEL[s.mode]||s.mode)}</span></td><td>${esc(s.name)}</td><td>${esc(s.ioc_types)}</td><td class="mut">${esc(s.key||'None')}</td><td>${st}</td></tr>`}).join('');
+  $$('[data-clr]').forEach(b=>b.onclick=async()=>{await post('/api/keys',{clear:[b.dataset.clr],persist:$('#persist').checked});toast(b.dataset.clr+' removed');loadKeys()});
+}
+$('#kSave').onclick=async()=>{
+  const keys={};$$('#krows input').forEach(i=>{if(i.value.trim())keys[i.dataset.k]=i.value.trim()});
+  try{const j=await post('/api/keys',{keys,persist:$('#persist').checked});toast(j.changed.length?`Saved: ${j.changed.join(', ')}`:'No changes');loadKeys()}catch(e){toast(e.message)}
+};
+$('#diagBtn').onclick=async()=>{
+  $('#diag').innerHTML='<span class="mut">Testing...</span>';
+  try{const j=await api('/api/diag');
+    $('#diag').innerHTML=`<div><b>TLS trust:</b> ${esc(j.trust_mode)}</div>`+j.results.map(r=>`<div><span class="${r.ok?'ok':''}" style="${r.ok?'':'color:#f87171'}">${r.ok?'&#10003;':'&#10007;'}</span> <b>${esc(r.host)}</b> ${r.ok?'':esc(r.detail)}</div>`).join('');
+  }catch(e){$('#diag').innerHTML=`<span style="color:#f87171">${esc(e.message)}</span>`}
+};
+
+// ---------- tabs & history (master DB)
+const PAGES={Enrich:['Enrich IOCs','IP (v4/v6) &middot; Domain &middot; URL &middot; File-hash enrichment'],
+  Hunt:['Threat Actor Hunt','Actor name &rarr; attributed / associated IOCs (Open Source or Recorded Future)'],
+  Block:['Block Register','Record IOCs the blocking team has confirmed as blocked / unblocked'],
+  Hist:['History (Master DB)','Every scan, searchable and re-openable'],
+  Keys:['API Keys &amp; Sources','Platform keys, coverage and network diagnostics'],
+  Pack:['Detection Pack','Every YARA / Sigma rule once + the fewest QRadar AQL queries - built from a scan or the whole master DB'],
+  Aql:['Sigma &rarr; QRadar AQL','Turn Sigma detection rules into IBM QRadar Ariel queries you can paste into Advanced Search']};
+function go(pg){
+  if(!PAGES[pg])pg='Enrich';PAGE=pg;
+  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.page===pg));
+  Object.keys(PAGES).forEach(k=>{const el=$('#tab'+k);if(el)el.style.display=k===pg?'':'none'});
+  $('#pageTitle').innerHTML=PAGES[pg][0];
+  if(pg==='Enrich')setMode(MODE);else $('#hdrSub').innerHTML=PAGES[pg][1];
+  $('#modeSw').style.display=pg==='Enrich'?'':'none';
+  try{localStorage.setItem('ioc_page',pg)}catch(e){}
+  if(pg==='Hist')loadHistory(true);if(pg==='Block'){loadBlocklist();loadTickets()}if(pg==='Keys')loadKeys().catch(e=>toast(e.message));
+  if(pg==='Hunt')loadHunts();
+  if(pg==='Pack'&&JOB&&!PK)$('#pkSrc').value='scan';
+  if(pg==='Aql')api('/api/aql/map').then(j=>{$('#sgMap').textContent=j.path}).catch(()=>{});
+  window.scrollTo(0,0);
+}
+$$('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.page));
+$('#collapseBtn').onclick=()=>{const m=$('#app').classList.toggle('mini');try{localStorage.setItem('ioc_mini',m?'1':'')}catch(e){}};
+try{if(localStorage.getItem('ioc_mini'))$('#app').classList.add('mini')}catch(e){}
+let HOFF=0;
+const vb=v=>v?badge(v):'';
+const mb=m=>`<span class="mbadge ${esc(m)}">${esc(MODE_LABEL[m]||m)}</span>`;
+async function loadHistory(reset){
+  if(reset){HOFF=0;$('#hScans').innerHTML=''}
+  try{const j=await api(`/api/history?limit=50&offset=${HOFF}`);const s=j.stats;
+    $('#sideDb').textContent=`Master DB · ${s.scans} scans`;
+    $('#dbStats').textContent=`${s.scans} scans · ${s.results} results · ${s.unique_iocs} unique IOCs · ${s.blocked||0} blocked · ${s.size_mb} MB`;
+    if(reset)$('#hScans').innerHTML='<tr><th>Date</th><th>Source</th><th>Label</th><th>IOCs</th><th>Malicious</th><th>Suspicious</th><th>Time</th><th></th></tr>';
+    $('#hScans').insertAdjacentHTML('beforeend',j.scans.map(x=>`<tr><td>${esc(String(x.created).replace('T',' '))}</td><td>${mb(x.mode)}</td><td>${esc(x.label||'-')}</td><td>${x.ioc_count}</td>
+      <td>${x.malicious?`<span style="color:var(--mal);font-weight:700">${x.malicious}</span>`:0}</td><td>${x.suspicious?`<span style="color:var(--sus);font-weight:700">${x.suspicious}</span>`:0}</td>
+      <td class="mut">${x.elapsed_s!=null?x.elapsed_s+'s':esc(x.status)}</td>
+      <td><button class="link" data-open="${esc(x.job_id)}">Open</button> &nbsp; <button class="link" style="color:#fca5a5" data-del="${esc(x.job_id)}">Delete</button></td></tr>`).join(''));
+    if(reset&&!j.scans.length)$('#hScans').insertAdjacentHTML('beforeend','<tr><td colspan="8" class="empty">No scans saved yet</td></tr>');
+    $('#hMore').style.display=j.scans.length<50?'none':'';HOFF+=j.scans.length;bindHist();
+  }catch(e){toast(e.message)}
+}
+function bindHist(){
+  $$('[data-open]').forEach(b=>b.onclick=()=>openScan(b.dataset.open));
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this scan from the master database?'))return;
+    await post(`/api/history/${b.dataset.del}/delete`,{});toast('Scan deleted');loadHistory(true)});
+}
+function openScan(id){
+  clearTimeout(TIMER);JOB=id;RES=[];SINCE=0;OPEN.clear();VFILTER='';LIMIT=300;
+  go('Enrich');$('#resCard').style.display='block';$('#prog').style.display='block';$$('.dl').forEach(b=>b.disabled=true);poll();
+}
+$('#hMore').onclick=()=>loadHistory(false);
+$('#hSearch').onclick=async()=>{
+  const q=$('#hq').value.trim();if(!q)return;
+  try{const j=await api('/api/history/search?q='+encodeURIComponent(q));
+    $('#hResults').innerHTML=j.results.length?`<table class="htbl"><tr><th>IOC</th><th>Type</th><th>Verdict</th><th>Score</th><th>Scanned</th><th>Source</th><th>Block status</th><th>Scan</th></tr>${j.results.map(x=>`<tr><td class="mono">${esc(x.ioc)}</td><td class="t">${esc(x.type)} ${esc(x.subtype||'')}</td><td>${vb(x.verdict)}</td><td>${x.score}</td><td>${esc(String(x.scanned_at).replace('T',' '))}</td><td>${mb(x.mode)}</td><td>${x.block_status?blkBadge({status:x.block_status,first_blocked:x.blocked_at,updated_at:x.blocked_at,ticket:x.block_ticket}).replace('<br>',''):'<span class="mut">-</span>'}</td><td><button class="link" data-open="${esc(x.job_id)}">${esc(x.label||x.job_id)}</button></td></tr>`).join('')}</table>`:'<div class="mut">No matches in history</div>';
+    bindHist();
+  }catch(e){toast(e.message)}
+};
+$('#hq').addEventListener('keydown',e=>{if(e.key==='Enter')$('#hSearch').click()});
+$('#hExport').onclick=()=>{window.location='/api/history/export'};
+$('#hCache').onclick=async()=>{await post('/api/cache/clear',{});toast('Lookup cache cleared')};
+$('#hClear').onclick=async()=>{if(!confirm('Permanently delete ALL saved scans? This cannot be undone.'))return;
+  await post('/api/history/clear',{});toast('History cleared');loadHistory(true)};
+
+// ---------- block register
+let bT;
+$('#bInput').addEventListener('input',()=>{clearTimeout(bT);bT=setTimeout(async()=>{try{const c=(await post('/api/parse',{text:$('#bInput').value})).counts;const n=c.ip+c.domain+c.url+c.hash;$('#bDetected').textContent=n?`${n} IOC(s) detected`:''}catch(e){}},350)});
+const normTk=t=>String(t||'').replace(/\s+/g,'').toUpperCase();
+$('#bTicket').addEventListener('input',()=>$('#bTicket').classList.remove('need'));
+async function doBlock(action,allowNonstd){
+  const text=$('#bInput').value.trim();if(!text)return toast('Paste the IOCs confirmed by the blocking team');
+  const ticket=normTk($('#bTicket').value);$('#bTicket').value=ticket;
+  if(!ticket){$('#bTicket').classList.add('need');$('#bTicket').focus();return toast('Enter the BMC Remedy ticket number (required)')}
+  let j;
+  try{j=await post('/api/block',{text,action,ticket,blocked_by:$('#bBy').value,note:$('#bNote').value,allow_nonstandard:!!allowNonstd})}
+  catch(e){
+    if(/does not look like a BMC Remedy ticket/.test(e.message)&&!allowNonstd){
+      if(confirm(e.message+'\n\nUse "'+ticket+'" anyway?'))return doBlock(action,true);
+      $('#bTicket').classList.add('need');$('#bTicket').focus();return}
+    return toast(e.message)}
+  try{
+    const s=j.summary, now=new Date().toISOString();
+    $('#bResult').innerHTML=`<div class="recap" style="display:block">BMC Remedy <span class="tk">${esc(s.ticket)}</span> &nbsp;·&nbsp; <b>${s.total}</b> IOC(s) processed &nbsp;·&nbsp; <b>${s.newly_changed}</b> newly ${action==='block'?'blocked':'unblocked'} &nbsp;·&nbsp; <b>${s.already}</b> already in that state (details updated)`+
+      (s.not_in_master?` &nbsp;·&nbsp; <span class="warn"><b>${s.not_in_master}</b> never checked in the master database (registered anyway)</span>`:'')+`</div>`+
+      `<table class="htbl res-tbl"><tr><th>IOC</th><th>Type</th><th>Result</th><th>Previous status</th><th>Previous Remedy ticket</th><th>All Remedy tickets</th><th>Checked before</th><th>Last verdict</th></tr>${j.results.map(r=>`<tr><td class="mono">${esc(r.ioc)}</td><td class="t">${esc(r.type)}</td><td>${esc(r.result)}</td><td>${esc(r.previous_status||'-')}</td><td>${r.previous_ticket?`<span class="tk">${esc(r.previous_ticket)}</span>`:'<span class="mut">-</span>'}</td><td>${tkChips(r.remedy_tickets)}</td><td>${r.in_master?r.times_seen+'× (last '+esc(String(r.last_seen).slice(0,10))+')':'<span class="mut">no</span>'}</td><td>${vb(r.last_verdict)}</td></tr>`).join('')}</table>`;
+    toast(`${s.total} IOC(s) marked ${action==='block'?'Blocked':'Unblocked'} under Remedy ${s.ticket}`);
+    RES.forEach(r=>{const hit=j.results.find(x=>x.ioc===r.ioc);if(hit)r.block={status:hit.status,first_blocked:(r.block&&r.block.first_blocked)||now,updated_at:now,ticket:s.ticket,remedy_tickets:hit.remedy_tickets}});
+    if(RES.length)scheduleRender();
+    loadBlocklist();loadTickets();
+  }catch(e){toast(e.message)}
+}
+$('#bBlock').onclick=()=>doBlock('block');
+$('#bUnblock').onclick=()=>{if(confirm('Mark these IOCs as UNBLOCKED?'))doBlock('unblock')};
+async function loadBlocklist(){
+  try{const j=await api(`/api/blocklist?q=${encodeURIComponent($('#bq').value)}&status=${encodeURIComponent($('#bStatus').value)}`);
+    $('#bCounts').textContent=`${j.counts.Blocked||0} blocked · ${j.counts.Unblocked||0} unblocked`;$('#navBlk').textContent=j.counts.Blocked||'';
+    $('#bList').innerHTML=j.items.length?`<table class="htbl res-tbl"><tr><th>IOC</th><th>Type</th><th>Status</th><th>First blocked</th><th>Last updated</th><th>BMC Remedy ticket</th><th>All Remedy tickets</th><th>Blocked by</th><th>Note</th><th>Last verdict</th><th>Times checked</th><th></th></tr>${j.items.map(x=>`<tr><td class="mono">${esc(x.ioc)}</td><td class="t">${esc(x.type)}</td><td><span class="blk ${esc(x.status)}">${esc(x.status)}</span></td><td>${esc(String(x.first_blocked||'').replace('T',' ').slice(0,16))}</td><td>${esc(String(x.updated_at||'').replace('T',' ').slice(0,16))}</td><td>${x.ticket?`<span class="tk" data-tk="${esc(x.ticket)}">${esc(x.ticket)}</span>`:'<span class="mut">-</span>'}</td><td>${tkChips(x.remedy_tickets)}</td><td>${esc(x.blocked_by)}</td><td>${esc(x.note)}</td><td>${vb(x.last_verdict)}</td><td>${x.times_seen}</td><td><button class="link" data-ev="${esc(x.ioc)}">history</button></td></tr>`).join('')}</table>`:'<div class="mut">No IOCs in the block register yet</div>';
+    bindTk();
+    $$('[data-ev]').forEach(b=>b.onclick=async()=>{const e=await api('/api/blocklist/events?ioc='+encodeURIComponent(b.dataset.ev));
+      alert(b.dataset.ev+'\n\n'+(e.events.map(x=>`${String(x.at).replace('T',' ')}  ${x.action}${x.ticket?'  (Remedy '+x.ticket+')':''}${x.blocked_by?'  by '+x.blocked_by:''}${x.note?'  - '+x.note:''}`).join('\n')||'No events'))});
+  }catch(e){toast(e.message)}
+}
+let bqT;['#bq','#bStatus'].forEach(s=>$(s).addEventListener('input',()=>{clearTimeout(bqT);bqT=setTimeout(loadBlocklist,300)}));
+$('#bExport').onclick=()=>{window.location='/api/blocklist/export'};
+const tkChips=t=>{const l=String(t||'').split(';').map(x=>x.trim()).filter(Boolean);return l.length?l.map(x=>`<span class="tk" data-tk="${esc(x)}">${esc(x)}</span>`).join(''):'<span class="mut">-</span>'};
+function bindTk(){$$('[data-tk]').forEach(el=>el.onclick=e=>{e.stopPropagation();showTicket(el.dataset.tk)})}
+async function loadTickets(){
+  try{const j=await api('/api/blocklist/tickets?q='+encodeURIComponent($('#tq').value));
+    $('#tList').innerHTML=j.tickets.length?`<table class="htbl res-tbl"><tr><th>BMC Remedy ticket</th><th>IOCs</th><th>Blocked</th><th>Unblocked</th><th>First used</th><th>Last used</th><th>Blocked by</th></tr>${j.tickets.map(t=>`<tr><td><span class="tk" data-tk="${esc(t.ticket)}">${esc(t.ticket)}</span></td><td><b>${t.iocs}</b></td><td>${t.blocked||0}</td><td>${t.unblocked||0}</td><td class="nw">${esc(String(t.first_at||'').replace('T',' ').slice(0,16))}</td><td class="nw">${esc(String(t.last_at||'').replace('T',' ').slice(0,16))}</td><td>${esc(t.blocked_by||'')}</td></tr>`).join('')}</table>`:'<div class="mut">No Remedy tickets recorded yet</div>';
+    bindTk();
+  }catch(e){toast(e.message)}
+}
+async function showTicket(t){
+  try{const j=await api('/api/blocklist/tickets?ticket='+encodeURIComponent(t));
+    $('#tDetail').innerHTML=`<div class="recap" style="display:block">BMC Remedy <span class="tk">${esc(j.ticket)}</span> &nbsp;·&nbsp; <b>${j.iocs.length}</b> action(s) &nbsp; <button class="btn" style="padding:3px 10px;font-size:12px" id="tkCopy">Copy IOCs</button> <button class="btn" style="padding:3px 10px;font-size:12px" id="tkClose">Close</button></div>`+
+      `<table class="htbl res-tbl"><tr><th>IOC</th><th>Type</th><th>Action under this ticket</th><th>When</th><th>By</th><th>Note</th><th>Current status</th><th>Current Remedy ticket</th></tr>${j.iocs.map(x=>`<tr><td class="mono">${esc(x.ioc)}</td><td class="t">${esc(x.type||'')}</td><td>${esc(x.action)}</td><td class="nw">${esc(String(x.at).replace('T',' ').slice(0,16))}</td><td>${esc(x.blocked_by||'')}</td><td>${esc(x.note||'')}</td><td>${x.current_status?`<span class="blk ${esc(x.current_status)}">${esc(x.current_status)}</span>`:''}</td><td>${x.current_ticket?`<span class="tk">${esc(x.current_ticket)}</span>`:''}</td></tr>`).join('')}</table>`;
+    $('#tkClose').onclick=()=>$('#tDetail').innerHTML='';
+    $('#tkCopy').onclick=()=>navigator.clipboard.writeText([...new Set(j.iocs.map(x=>x.ioc))].join('\n')).then(()=>toast('IOCs copied'));
+    $('#tDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }catch(e){toast(e.message)}
+}
+let tqT;$('#tq').addEventListener('input',()=>{clearTimeout(tqT);tqT=setTimeout(loadTickets,300)});
+
+// ---------- threat actor hunt
+let HUNT=null, HITEMS=[], HTAB='Malicious', HLIMIT=300, HTIMER=null;
+const HINFO={osint:'Open Source: AlienVault OTX pulse search (pulses attributed to the actor -> Malicious when active; keyword-only matches -> Suspicious) + ThreatFox / MalwareBazaar / URLhaus tags (need ABUSECH_AUTH_KEY and match exact tag names, so add aliases).',
+  rf:'Recorded Future: Entity Match resolves the actor to its RF entity, then the Links API returns validated IOCs linked to it with RF risk (65+ Malicious, 25-64 Suspicious, below 25 ignored). If RF picks the wrong entity, paste the correct RF entity ID.'};
+function setHMode(m){HMODE=m;$$('#hMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $$('.rfonly').forEach(e=>e.style.visibility=m==='rf'?'visible':'hidden');
+  $('#haInfo').textContent=HINFO[m]+(m==='rf'&&!RF_READY?'  ⚠ RF API key not configured.':'');}
+$$('#hMode button').forEach(b=>b.onclick=()=>setHMode(b.dataset.m));
+$('#haActor').addEventListener('keydown',e=>{if(e.key==='Enter')$('#haGo').click()});
+$('#haGo').onclick=async()=>{
+  const actor=$('#haActor').value.trim();if(!actor)return toast('Enter a threat actor name (aliases comma-separated)');
+  if(HMODE==='rf'&&!RF_READY){toast('Add your Recorded Future API key first');go('Keys');return}
+  try{const j=await post('/api/hunt',{actor,mode:HMODE,max_per:$('#haMax').value,timeframe:$('#haTf').value,rf_id:$('#haRfId').value});
+    $('#haGo').disabled=true;HUNT=j.hunt_id;HITEMS=[];$('#haOut').style.display='none';pollHunt();
+  }catch(e){toast(e.message)}
+};
+async function pollHunt(){
+  clearTimeout(HTIMER);
+  try{const j=await api('/api/hunt/'+HUNT), m=j.meta;
+    if(m.status!=='complete'){$('#haProg').textContent=`Hunting "${m.actor}" via ${m.mode_label}... ${m.tasks_done}/${m.tasks_total||'?'} source queries (${m.elapsed_s}s)`;HTIMER=setTimeout(pollHunt,800);return}
+    $('#haGo').disabled=false;
+    $('#haProg').textContent=`Done - "${m.actor}" via ${m.mode_label} in ${m.elapsed_s}s · saved to the master DB`;
+    showHunt(m,j.items);loadHunts();
+  }catch(e){$('#haGo').disabled=false;toast('Hunt error: '+e.message)}
+}
+function showHunt(m,items){
+  HITEMS=items;HLIMIT=300;HTAB=m.n_mal?'Malicious':(m.n_sus?'Suspicious':'');
+  $('#haOut').style.display='';
+  const isB=i=>i.block&&i.block.status==='Blocked';
+  const seen=items.filter(i=>i.history&&i.history.times_seen).length, blk=items.filter(isB).length;
+  const malNB=items.filter(i=>i.verdict==='Malicious'&&!isB(i)).length;
+  $('#haStats').innerHTML=[['Malicious',m.n_mal,'var(--mal)'],['Suspicious',m.n_sus,'var(--sus)'],['Total IOCs',items.length,'var(--acc)'],
+    ['Checked before',seen,'#a5b4fc'],['Already blocked',blk,'#7f1d1d'],['Malicious not blocked',malNB,malNB?'var(--mal)':'var(--nh)']]
+    .map(([l,n,c])=>`<div class="stat" style="border-left-color:${c};cursor:default"><b>${n}</b><span>${l}</span></div>`).join('');
+  $('#haNM').textContent=`(${m.n_mal})`;$('#haNS').textContent=`(${m.n_sus})`;
+  const pl=Object.entries(m.stats||{}).filter(([,c])=>c.Malicious||c.Suspicious);
+  $('#haPlat').innerHTML='<tr><th>Source</th><th>Malicious</th><th>Suspicious</th></tr>'+(pl.length?pl.map(([p,c])=>`<tr><td>${esc(p)}</td><td>${c.Malicious?`<b style="color:var(--mal)">${c.Malicious}</b>`:0}</td><td>${c.Suspicious?`<b style="color:var(--sus)">${c.Suspicious}</b>`:0}</td></tr>`).join(''):'<tr><td colspan="3" class="mut">No source returned IOCs</td></tr>');
+  $('#haNotes').innerHTML=((m.info||[]).map(x=>`<div>&#8226; ${esc(x)}</div>`).join('')+(m.errors||[]).map(x=>`<div class="w">&#9888; ${esc(x)}</div>`).join(''))||'<div class="mut">No warnings</div>';
+  renderHunt();
+}
+function hRows(){const q=$('#haQ').value.toLowerCase(), t=$('#haType').value;
+  return HITEMS.filter(i=>(!HTAB||i.verdict===HTAB)&&(!t||i.type===t)&&(!q||[i.ioc,i.family,i.found_by,i.context].join(' ').toLowerCase().includes(q)))}
+function renderHunt(){
+  $$('#haTab button').forEach(b=>b.classList.toggle('on',b.dataset.v===HTAB));
+  const rows=hRows();
+  $('#haMoreRow').style.display=rows.length>HLIMIT?'flex':'none';$('#haMore').textContent=`Show more (${rows.length-HLIMIT} hidden)`;
+  $('#haTbl').innerHTML='<tr><th>IOC</th><th>Type</th><th>Verdict</th><th>Score</th><th>Malware family</th><th>First seen</th><th>Last seen</th><th>Found by</th><th>Context</th><th>Ref</th></tr>'+
+    (rows.length?rows.slice(0,HLIMIT).map(i=>{const h=i.history;
+      const extra=(h&&h.times_seen?`<br><span class="seen">Checked before: ${h.times_seen}× · last ${esc(h.last_verdict)} ${esc(String(h.last_seen).slice(0,10))}</span>`:'')+blkBadge(i.block);
+      const refs=String(i.reference||'').split('; ').filter(Boolean).slice(0,4);
+      return `<tr><td class="mono" style="min-width:220px;max-width:420px">${esc(i.ioc)}${extra}</td><td class="t nw">${esc(i.type)}${i.hash_type?'<br>'+esc(String(i.hash_type).toUpperCase()):''}</td><td class="nw">${badge(i.verdict)}</td><td class="score">${i.score}</td>
+        <td style="min-width:120px">${esc(i.family)}</td><td class="nw">${esc(i.first_seen)}</td><td class="nw">${esc(i.last_seen)}</td><td style="min-width:130px">${esc(i.found_by)}</td>
+        <td style="font-size:12px;min-width:260px;max-width:480px">${esc(i.context)}</td><td class="nw">${refs.map((r,n)=>`<a class="link" href="${esc(r)}" target="_blank" rel="noopener noreferrer">${n?n+1:'open'}&#8599;</a>`).join(' ')}</td></tr>`}).join('')
+     :'<tr><td colspan="10" class="empty">No IOCs in this view</td></tr>');
+}
+$$('#haTab button').forEach(b=>b.onclick=()=>{HTAB=b.dataset.v;HLIMIT=300;renderHunt()});
+['#haQ','#haType'].forEach(s=>$(s).addEventListener('input',()=>{HLIMIT=300;renderHunt()}));
+$('#haMore').onclick=()=>{HLIMIT+=500;renderHunt()};
+$('#haCopy').onclick=()=>{const l=hRows().map(i=>i.ioc);if(!l.length)return toast('Nothing to copy');navigator.clipboard.writeText(l.join('\n')).then(()=>toast(`Copied ${l.length} IOC(s)`))};
+$('#haToEnrich').onclick=()=>{const l=HITEMS.filter(i=>i.verdict==='Malicious').map(i=>i.ioc);if(!l.length)return toast('No malicious IOCs in this hunt');
+  $('#input').value=l.join('\n');$('#label').value=('Actor hunt: '+($('#haActor').value||'')).slice(0,120);go('Enrich');
+  $('#input').dispatchEvent(new Event('input'));toast(`${l.length} malicious IOC(s) loaded - click Enrich`)};
+const hExp=f=>()=>{if(HUNT)window.location=`/api/hunt/${HUNT}/export/${f}?defang=${$('#haDefang').checked?1:0}`};
+$('#haXlsx').onclick=hExp('xlsx');$('#haCsv').onclick=hExp('csv');
+async function loadHunts(){
+  try{const j=await api('/api/hunts?limit=50');
+    $('#haPast').innerHTML='<tr><th>Date</th><th>Threat actor</th><th>Source</th><th>Malicious</th><th>Suspicious</th><th>Time</th><th></th></tr>'+(j.hunts.length?j.hunts.map(x=>`<tr><td class="nw">${esc(String(x.created).replace('T',' '))}</td><td>${esc(x.actor)}</td><td>${mb(x.mode)}</td>
+      <td>${x.n_mal?`<b style="color:var(--mal)">${x.n_mal}</b>`:0}</td><td>${x.n_sus?`<b style="color:var(--sus)">${x.n_sus}</b>`:0}</td><td class="mut">${x.elapsed_s}s</td>
+      <td class="nw"><button class="link" data-hopen="${esc(x.hunt_id)}">Open</button> &nbsp; <button class="link" style="color:#fca5a5" data-hdel="${esc(x.hunt_id)}">Delete</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">No hunts yet</td></tr>');
+    $$('[data-hopen]').forEach(b=>b.onclick=async()=>{try{HUNT=b.dataset.hopen;const r=await api('/api/hunt/'+HUNT);$('#haActor').value=r.meta.actor;setHMode(r.meta.mode);
+      $('#haProg').textContent=`Loaded hunt "${r.meta.actor}" from ${String(r.meta.created).replace('T',' ')}`;showHunt(r.meta,r.items);window.scrollTo(0,0)}catch(e){toast(e.message)}});
+    $$('[data-hdel]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this hunt from the master DB?'))return;await post(`/api/hunt/${b.dataset.hdel}/delete`,{});
+      if(HUNT===b.dataset.hdel){HUNT=null;$('#haOut').style.display='none'}loadHunts()});
+  }catch(e){toast(e.message)}
+}
+
+// ---------- Detection Pack
+let PK=null, PKQ='';
+function pkQuery(){const v=$('#pkSrc').value, sc=$('#pkScope').value;
+  if(v==='scan'){if(!JOB)return null;return `source=scan&job=${encodeURIComponent(JOB)}&scope=${sc}`}
+  return `source=history&days=${v.slice(1)==='all'?'all':v.slice(1)}&scope=${sc}`}
+$('#pkGo').onclick=async()=>{
+  const q=pkQuery();if(!q)return toast('No current scan - run or open a scan first, or pick a Master DB source');
+  $('#pkMeta').textContent='Building...';$('#pkGo').disabled=true;
+  try{PK=await api('/api/pack?'+q);PKQ=q;renderPack()}catch(e){toast(e.message);$('#pkMeta').textContent=''}
+  $('#pkGo').disabled=false;
+};
+function renderPack(){
+  const s=PK.stats;$('#pkOut').style.display='';
+  $('#pkMeta').textContent=PK.meta.source;
+  const red=s.input_rules?Math.round(100*(1-(s.yara_unique+s.sigma_unique)/s.input_rules)):0;
+  $('#pkStats').innerHTML=[['Rule copies in',s.input_rules,'var(--nh)'],['IOCs',s.iocs,'var(--acc)'],['Unique YARA',s.yara_unique,'#4f46e5'],
+    ['Unique Sigma',s.sigma_unique,'#0e7490'],['QRadar queries',s.aql_queries,'#1f6feb'],['Duplicates removed',red+'%','var(--cln)']]
+    .map(([l,n,c])=>`<div class="stat" style="border-left-color:${c};cursor:default"><b>${n}</b><span>${l}</span></div>`).join('');
+  $('#pkNotes').innerHTML=(PK.notes||[]).map(x=>`<div class="w">&#9888; ${esc(x)}</div>`).join('')||'<div class="mut">No issues</div>';
+  $('#pkQueries').innerHTML=PK.queries.length?PK.queries.map((q,i)=>`<div class="aqlbox"><div class="rh"><span class="rt qr">QUERY ${q.n}</span><b>${esc(q.group)}</b><span class="mut">${q.rules.length} rule(s)${q.agg?' · count() rule - kept separate':''}</span><span style="flex:1"></span>
+      <button class="rbtn" onclick="pkCopy(${i},0)">Copy AQL</button><button class="rbtn" onclick="pkCopy(${i},1)">Copy (one line)</button></div>
+      <div class="mut" style="font-size:11.5px;margin-top:4px">${esc(q.rules.join('; '))}</div>
+      <details${i===0?' open':''}><summary>Show query</summary><pre>${esc(q.aql_pretty)}</pre></details></div>`).join('')
+    :'<div class="mut">No Sigma rules in this pack.</div>';
+  $('#pkYara').innerHTML='<tr><th>Rule</th><th>Rule set</th><th>IOCs</th></tr>'+(PK.yara.length?PK.yara.map(r=>`<tr><td class="mono" style="min-width:160px">${esc(r.name)}${r.renamed?' <span class="mut">(renamed)</span>':''}</td><td>${esc(r.set)}</td><td>${r.iocs}</td></tr>`).join(''):'<tr><td colspan="3" class="mut">None</td></tr>');
+  $('#pkSigma').innerHTML='<tr><th>Rule</th><th>Level</th><th>IOCs</th><th>Query</th></tr>'+(PK.sigma.length?PK.sigma.map(r=>`<tr><td style="min-width:180px">${esc(r.title)}</td><td>${esc(r.level||'')}</td><td>${r.iocs}</td><td>${r.query?'#'+r.query:(r.error?'<span style="color:#fca5a5">failed</span>':'')}</td></tr>`).join(''):'<tr><td colspan="4" class="mut">None</td></tr>');
+}
+function pkCopy(i,one){const q=PK.queries[i];navigator.clipboard.writeText(one?q.aql:q.aql_pretty).then(()=>toast(`QRadar query ${q.n} copied`))}
+$$('.pkdl').forEach(b=>b.onclick=()=>{if(PKQ)window.location=`/api/pack/download/${b.dataset.f}?${PKQ}`});
+['#pkSrc','#pkScope'].forEach(x=>$(x).addEventListener('change',()=>{if(PK)$('#pkGo').click()}));
+
+// ---------- Sigma -> QRadar AQL tool
+let SG=null;
+$('#sgGo').onclick=async()=>{
+  const sigma=$('#sgIn').value;if(!sigma.trim())return toast('Paste a Sigma rule first');
+  try{SG=await post('/api/aql',{sigma,window:$('#sgWin').value});
+    $('#aqlOut').style.display='';$('#sgAql').textContent=SG.aql_pretty;
+    $('#sgTitle').textContent=[SG.title,SG.level?('level: '+SG.level):''].filter(Boolean).join(' · ');
+    $('#sgMeta').textContent=`${SG.fields.length} field(s) used`+(SG.unmapped_fields.length?` · ${SG.unmapped_fields.length} unmapped`:'');
+    $('#sgWarn').innerHTML=(SG.warnings||[]).map(t=>`<div>&#9888; ${esc(t)}</div>`).join('');
+  }catch(e){$('#aqlOut').style.display='';$('#sgAql').textContent='';$('#sgTitle').textContent='';$('#sgWarn').innerHTML=`<div class="aqlerr">&#10007; ${esc(e.message)}</div>`;SG=null}
+};
+$('#sgCopy').onclick=()=>{if(SG)navigator.clipboard.writeText(SG.aql_pretty).then(()=>toast('QRadar AQL copied'))};
+$('#sgCopy1').onclick=()=>{if(SG)navigator.clipboard.writeText(SG.aql).then(()=>toast('QRadar AQL (one line) copied'))};
+$('#sgSave').onclick=()=>{if(!SG)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SG.aql_pretty+'\n'],{type:'text/plain'}));
+  a.download=String(SG.title||'sigma_rule').replace(/[^\w.-]+/g,'_')+'.aql';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('#sgClear').onclick=()=>{$('#sgIn').value='';$('#aqlOut').style.display='none';SG=null};
+$('#sgIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))$('#sgGo').click()});
+
+// ---------- init
+$$('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+setMode(MODE);setViewMode(MODE);setHMode('osint');refreshRf();
+try{const pg=localStorage.getItem('ioc_page');if(pg&&pg!=='Enrich')go(pg)}catch(e){}
+api('/api/history?limit=1').then(j=>{$('#sideDb').textContent=`Master DB · ${j.stats.scans} scans`;$('#navBlk').textContent=j.stats.blocked||''}).catch(()=>{});
+renderStats();
+</script>
+</body>
+</html>
