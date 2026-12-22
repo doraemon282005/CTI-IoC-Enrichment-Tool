@@ -134,7 +134,7 @@ class Hunt:
                 "URL": ("url", None), "URI": ("url", None), "FileHash-MD5": ("hash", "md5"),
                 "FileHash-SHA1": ("hash", "sha1"), "FileHash-SHA256": ("hash", "sha256")}
         n = 0
-        for fut in as_completed([HUNT_POOL.submit(indicators, p) for p in pulses]):
+        for fut in as_completed([HUNT_POOL.submit(self.ctx.copy().run, indicators, p) for p in pulses]):
             try:
                 p, inds = fut.result()
             except Exception as e:  # noqa: BLE001
@@ -286,11 +286,11 @@ class Hunt:
                     self.note(f"Using RF entity ID {self.rf_id}")
                 else:
                     self.tasks_total = len(self.names)
-                    futs = [HUNT_POOL.submit(self.ctx.run, self._wrap, f"RF match '{n}'", self.rf_match, n) for n in self.names]
+                    futs = [HUNT_POOL.submit(self.ctx.copy().run, self._wrap, f"RF match '{n}'", self.rf_match, n) for n in self.names]
                     ids = [f.result() for f in futs]
                     ids = list(dict.fromkeys(i for i in ids if i))
                 self.tasks_total += len(ids)
-                jobs = [HUNT_POOL.submit(self.ctx.run, self._wrap, "Recorded Future", self.rf_links, rid, nm) for rid, nm in ids]
+                jobs = [HUNT_POOL.submit(self.ctx.copy().run, self._wrap, "Recorded Future", self.rf_links, rid, nm) for rid, nm in ids]
             else:
                 abuse = bool(config.get_key("ABUSECH_AUTH_KEY"))
                 if not abuse:

@@ -1027,7 +1027,7 @@ class _IOCRun:
             tasks = []
             self.out["platforms"].append(_info("classification", "Planner", f"Could not plan lookups: {e}"))
         if not tasks:
-            POOL.submit(self.ctx.run, self._finish)   # async -> no recursion through the dispatcher
+            POOL.submit(self.ctx.copy().run, self._finish)   # async -> no recursion through the dispatcher
             return
         self._submit(tasks)
 
@@ -1038,8 +1038,8 @@ class _IOCRun:
         with self.lock:
             self.pending += len(tasks)
         for fn, key, name, args in tasks:
-            fut = POOL.submit(self.ctx.run, _run, fn, key, name, args, self.fresh)
-            fut.add_done_callback(lambda f, key=key, name=name: self.ctx.run(self._done, f, key, name))
+            fut = POOL.submit(self.ctx.copy().run, _run, fn, key, name, args, self.fresh)
+            fut.add_done_callback(lambda f, key=key, name=name: self.ctx.copy().run(self._done, f, key, name))
 
     def _done(self, fut, key, name):
         try:

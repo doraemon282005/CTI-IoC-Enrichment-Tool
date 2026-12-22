@@ -584,23 +584,29 @@ $('#scanBtn').onclick=async()=>{
     if(j.truncated)toast(`Only the first ${j.max} IOCs will be enriched (MAX_IOCS)`);
     render();
     if(j.defer&&Array.isArray(j.items)){
-      const t0=Date.now(), items=j.items, total=items.length, chunkSize=j.mode==='rf'?20:10;
+      const t0=Date.now(), items=j.items, total=items.length, chunkSize=j.mode==='rf'?15:5;
       const lbl=label.trim()?` [${label.trim()}]`:'';
       let done=0;
-      $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Enriching${lbl}... 0/${total} (0.0s)`;
-      for(let i=0;i<total;i+=chunkSize){
-        const chunk=items.slice(i,i+chunkSize);
-        const b=await post(`/api/scan/${JOB}/batch`,{items:chunk,fresh,mode:j.mode});
-        RES.push(...(b.results||[]));
-        done+=chunk.length;
+      const tick=setInterval(()=>{
         const el=((Date.now()-t0)/1000).toFixed(1);
-        $('#prog>div').style.width=(100*done/Math.max(1,total))+'%';
         $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Enriching${lbl}... ${done}/${total} (${el}s)`;
-        scheduleRender();
-      }
-      const fin=await post(`/api/scan/${JOB}/finish`,{elapsed:(Date.now()-t0)/1000});
-      $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Complete${lbl} - ${total} IOC(s) enriched in ${fin.elapsed}s`;
-      $('#scanBtn').disabled=false;$$('.dl').forEach(b=>b.disabled=false);scheduleRender();
+      },400);
+      try{
+        $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Enriching${lbl}... 0/${total} (0.0s)`;
+        for(let i=0;i<total;i+=chunkSize){
+          const chunk=items.slice(i,i+chunkSize);
+          const b=await post(`/api/scan/${JOB}/batch`,{items:chunk,fresh,mode:j.mode});
+          RES.push(...(b.results||[]));
+          done+=chunk.length;
+          const el=((Date.now()-t0)/1000).toFixed(1);
+          $('#prog>div').style.width=(100*done/Math.max(1,total))+'%';
+          $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Enriching${lbl}... ${done}/${total} (${el}s)`;
+          scheduleRender();
+        }
+        const fin=await post(`/api/scan/${JOB}/finish`,{elapsed:(Date.now()-t0)/1000});
+        $('#progTxt').textContent=`[${MODE_LABEL[VIEWMODE]}] Complete${lbl} - ${total} IOC(s) enriched in ${fin.elapsed}s`;
+        $('#scanBtn').disabled=false;$$('.dl').forEach(b=>b.disabled=false);scheduleRender();
+      }finally{clearInterval(tick)}
       return;
     }
     poll();
