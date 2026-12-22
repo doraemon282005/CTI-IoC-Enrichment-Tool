@@ -1,0 +1,9 @@
+data/
+excel_macro/
+*.zip
+*.bat
+.env
+.env.*
+__pycache__/
+*.pyc
+.pytest_cache/

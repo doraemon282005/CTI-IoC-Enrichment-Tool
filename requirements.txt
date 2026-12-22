@@ -1,0 +1,9 @@
+flask>=3.0
+requests>=2.31
+python-dotenv>=1.0
+pyyaml>=6.0
+openpyxl>=3.1
+reportlab>=4.0
+pg8000>=1.31
+truststore>=0.9; sys_platform == "win32"
+waitress>=3.0
